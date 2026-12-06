@@ -1,0 +1,102 @@
+{
+  "Gem_Stone_Ruby": {
+    "baseColor": [
+      0.9760960334477661,
+      0.0014856836620177614,
+      0.0014856836620177614,
+      1.0
+    ],
+    "roughness": 0.6,
+    "metallic": 0.0
+  },
+  "Hard_Shiny_Plastic_Black": {
+    "baseColor": [
+      0.00784314,
+      0.00784314,
+      0.00784314,
+      1.0
+    ],
+    "roughness": 0.6,
+    "metallic": 0.0
+  },
+  "Hard_Shiny_Plastic_Black_1": {
+    "baseColor": [
+      0.00784314,
+      0.00784314,
+      0.00784314,
+      1.0
+    ],
+    "roughness": 0.6,
+    "metallic": 0.0
+  },
+  "arms": {
+    "baseColor": [
+      1.0,
+      0.733333,
+      0.0,
+      1.0
+    ],
+    "roughness": 0.6,
+    "metallic": 0.0
+  },
+  "default_8": {
+    "baseColor": [
+      0.2,
+      0.3,
+      0.5,
+      1.0
+    ],
+    "roughness": 0.6,
+    "metallic": 0.0
+  },
+  "dress_top": {
+    "baseColor": [
+      0.787884,
+      0.239689,
+      0.0880598,
+      1.0
+    ],
+    "roughness": 0.6,
+    "metallic": 0.0
+  },
+  "dressbottom": {
+    "baseColor": [
+      0.979797,
+      0.114305,
+      0.0,
+      1.0
+    ],
+    "roughness": 0.6,
+    "metallic": 0.0
+  },
+  "face": {
+    "baseColor": [
+      0.98,
+      0.840351,
+      0.0489933,
+      1.0
+    ],
+    "roughness": 0.6,
+    "metallic": 0.0
+  },
+  "trim1": {
+    "baseColor": [
+      0.599999,
+      0.0180002,
+      0.0277019,
+      1.0
+    ],
+    "roughness": 0.6,
+    "metallic": 0.0
+  },
+  "trim2": {
+    "baseColor": [
+      0.599999,
+      0.0180002,
+      0.0277019,
+      1.0
+    ],
+    "roughness": 0.6,
+    "metallic": 0.0
+  }
+}

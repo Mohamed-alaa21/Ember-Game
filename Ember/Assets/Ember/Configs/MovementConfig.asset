@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ddf53bbd74a2e414b8b5ffc270909a48, type: 3}
+  m_Name: MovementConfig
+  m_EditorClassIdentifier: Assembly-CSharp::Ember.Data.MovementConfig
+  moveSpeed: 7
+  groundAcceleration: 72
+  groundDeceleration: 86
+  airAcceleration: 46
+  airDeceleration: 28
+  crouchSpeedMultiplier: 0.45
+  crouchColliderHeightRatio: 0.56
+  jumpHeight: 2.5
+  gravityScale: 3
+  fallGravityMultiplier: 1.6
+  jumpCutMultiplier: 0.5
+  maxFallSpeed: 20
+  coyoteTime: 0.1
+  jumpBufferTime: 0.12
+  groundCheckDepth: 0.1
+  gapFallFlameCost: 1
+  contactFreezeDuration: 0.4
+  knockbackVelocity: {x: 6.5, y: 5.2}
+  invincibilityAfterHit: 0.85

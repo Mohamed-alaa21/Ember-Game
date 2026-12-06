@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0d0b3f5c67846040b1fbbfcee431daa, type: 3}
+  m_Name: AbilityConfig
+  m_EditorClassIdentifier: Assembly-CSharp::Ember.Data.AbilityConfig
+  dashCost: 1
+  minFlameForDash: 1
+  dashDistance: 4
+  dashDuration: 0.2
+  dashCooldown: 0.35
+  burstCost: 1
+  minFlameForBurst: 1
+  burstRadius: 4
+  burstEffectDuration: 3
+  burstCooldown: 0.85
+  fireballCost: 1
+  minFlameForFireball: 2
+  fireballSpeed: 12
+  fireballRange: 8
+  fireballCooldown: 0.6
+  fireballLightRadius: 1.5
+  fireballStaggerDuration: 2
+  allowOnlyOneInFlight: 1
+  allowDirectionalAim: 1
+  sparkCost: 2
+  minFlameForSpark: 2
+  sparkHoldDuration: 1
+  sparkInteractRadius: 1

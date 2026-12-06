@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_Forest_Paporotnik
+  m_Shader: {fileID: 4800000, guid: 6945e203452f4db49a1b3261a76911f4, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _MainTex:
+        m_Texture: {fileID: 2800000, guid: 20daac935e608384a9ea0b562d6b0e01, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Cutoff: 0.3
+    - _DepthRestoreMix: 0.26
+    - _EdgeWidth: 2.5
+    - _FogEndZ: 42
+    - _FogMax: 0.72
+    - _FogStartZ: 6.5
+    - _MinLightFloor: 0.27
+    - _SaturationBoost: 1.48
+    - _WindSway: 0.06
+    m_Colors:
+    - _BaseColor: {r: 0.95, g: 1.02, b: 0.88, a: 1}
+    - _EdgeGlowColor: {r: 0.42, g: 0.98, b: 0.88, a: 1}
+    - _FogColor: {r: 0.082, g: 0.11, b: 0.165, a: 1}
+    - _GrayTint: {r: 0.7, g: 0.76, b: 0.86, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

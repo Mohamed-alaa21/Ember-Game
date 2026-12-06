@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85b21ff2cf639f04ca6a69a6da33f020, type: 3}
+  m_Name: Z3Config_MonsterPlant
+  m_EditorClassIdentifier: Assembly-CSharp::Ember.Data.Zone3EnemyConfig
+  kind: 1
+  detectionRadius: 9.5
+  verticalDetectTolerance: 3
+  patrolSpeed: 2.4
+  triggerRadius: 2.5
+  telegraphDuration: 0.36
+  attackDuration: 0.42
+  cooldownDuration: 1.55
+  swoopSpeed: 6.8
+  canSpitVenom: 1
+  spitRange: 9.6
+  spitMinRange: 2.7
+  spitSpeed: 7.8
+  spitCooldown: 3.2
+  spitFlameDamage: 2
+  staggerDuration: 2.3
+  suppressDuration: 3
+  hitsToDispel: 2
+  dispelDissolveDuration: 0.8
+  dispelFlameReward: 3
+  contactFlameCost: 1
+  contactFreezeDuration: 0.42
+  knockbackVelocity: {x: 6.8, y: 5.2}

@@ -1,0 +1,70 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!78 &1
+TagManager:
+  serializedVersion: 3
+  tags: []
+  layers:
+  - Default
+  - TransparentFX
+  - Ignore Raycast
+  - 
+  - Water
+  - UI
+  - 
+  - 
+  - Player
+  - Ground
+  - Enemy
+  - Projectile
+  - Interactable
+  - Hazard
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  m_SortingLayers:
+  - name: Default
+    uniqueID: 0
+    locked: 0
+  - name: Background Far
+    uniqueID: 1037
+    locked: 0
+  - name: Background Mid
+    uniqueID: 1074
+    locked: 0
+  - name: Background Near
+    uniqueID: 1111
+    locked: 0
+  - name: Ground
+    uniqueID: 1148
+    locked: 0
+  - name: Interactables
+    uniqueID: 1185
+    locked: 0
+  - name: Characters
+    uniqueID: 1222
+    locked: 0
+  - name: FX
+    uniqueID: 1259
+    locked: 0
+  - name: Foreground
+    uniqueID: 1296
+    locked: 0
+  m_RenderingLayers:
+  - Default
+  m_MigratedRenderPipelines: []

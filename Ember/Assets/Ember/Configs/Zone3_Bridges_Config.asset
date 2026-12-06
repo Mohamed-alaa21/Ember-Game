@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a73d0954d7dfc7a47b6143ed4fdaa19f, type: 3}
+  m_Name: Zone3_Bridges_Config
+  m_EditorClassIdentifier: Assembly-CSharp::Ember.Data.ZoneConfig
+  zoneNumber: 3
+  zoneTitle: 'Zone III: The Broken Bridges'
+  zoneSubtitle: Mountain Canopy Chasms
+  sceneName: Zone3_Bridges
+  nextSceneName: Zone4_HeartTree
+  isFinalZone: 0
+  requiredDeadSpirits: 2
+  emberBudget: 3
+  activeWardenCount: 8
+  requiredAbilitySpends: 2
+  dashUnlockedAtStart: 1
+  fireballUnlockedAtStart: 1
+  lightBurstUnlockedAtStart: 1
+  skyFogColor: {r: 0.085, g: 0.115, b: 0.185, a: 1}
+  ambientLightColor: {r: 0.74, g: 0.82, b: 0.96, a: 1}
+  ambientLightIntensity: 0.54
+  spiritRestoreRadius: 28
+  musicCrossfadeSeconds: 2
+  openingNarration: {fileID: 11400000, guid: 7527ad9e4e8b1e14997b8bfdc58527aa, type: 2}
+  exitNarration: {fileID: 11400000, guid: a917ec7848464904989faefd431c0351, type: 2}
+  deadSpiritMemories:
+  - {fileID: 11400000, guid: f6326082660c78649b67db56d3287f53, type: 2}
+  - {fileID: 11400000, guid: a673d9c360cbb7b4a88943a526cbf06d, type: 2}
+  randomizeEmberSpawns: 0
+  emberSpawnPool: []
+  randomizeWardenSpawns: 0
+  wardenSpawnPool: []

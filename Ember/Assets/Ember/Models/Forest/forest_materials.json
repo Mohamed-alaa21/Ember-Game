@@ -1,0 +1,90 @@
+{
+  "Floor": {
+    "baseColor": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "texture": "forest_tex_0.png",
+    "alphaMode": "OPAQUE",
+    "doubleSided": true
+  },
+  "Green_Elka": {
+    "baseColor": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "texture": "forest_tex_1.png",
+    "alphaMode": "BLEND",
+    "doubleSided": true
+  },
+  "Green_sosna_001": {
+    "baseColor": [
+      0.3858612805,
+      0.3858612805,
+      0.3858612805,
+      1.0
+    ],
+    "texture": "forest_tex_1.png",
+    "alphaMode": "BLEND",
+    "doubleSided": true
+  },
+  "Kust_1": {
+    "baseColor": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "texture": "forest_tex_2.png",
+    "alphaMode": "BLEND",
+    "doubleSided": true
+  },
+  "Kust_2": {
+    "baseColor": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "texture": "forest_tex_3.png",
+    "alphaMode": "BLEND",
+    "doubleSided": true
+  },
+  "Paporotnik": {
+    "baseColor": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "texture": "forest_tex_4.png",
+    "alphaMode": "BLEND",
+    "doubleSided": true
+  },
+  "Wood_tree_001": {
+    "baseColor": [
+      0.2029344512,
+      0.2029344512,
+      0.2029344512,
+      1.0
+    ],
+    "texture": "forest_tex_5.png",
+    "alphaMode": "OPAQUE",
+    "doubleSided": true
+  },
+  "Wood_tree_002": {
+    "baseColor": [
+      0.4590320122,
+      0.4590320122,
+      0.4590320122,
+      1.0
+    ],
+    "texture": "forest_tex_6.png",
+    "alphaMode": "OPAQUE",
+    "doubleSided": true
+  }
+}

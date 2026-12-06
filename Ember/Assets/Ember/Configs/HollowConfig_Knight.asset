@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3c5d146cf56da714d9427d2f9869b625, type: 3}
+  m_Name: HollowConfig_Knight
+  m_EditorClassIdentifier: Assembly-CSharp::Ember.Data.HollowEnemyConfig
+  kind: 0
+  detectionRadius: 4
+  verticalDetectTolerance: 2.8
+  patrolSpeed: 1.9
+  chargeSpeedMultiplier: 2.35
+  chargeTelegraphDuration: 0.3
+  chargeOvershoot: 1.25
+  maxChargeDuration: 1.3
+  chargeCooldown: 1.55
+  canThrowDarkOrb: 1
+  orbThrowRange: 10.8
+  orbMinRange: 2.5
+  orbChargeDuration: 0.62
+  orbCooldown: 2.85
+  orbSpeed: 8.4
+  orbMaxRange: 13.5
+  orbHitRadius: 0.34
+  orbFlameDamage: 3
+  leaveOneFlameIfHealthy: 1
+  backAwaySpeed: 3.1
+  backAwayDuration: 3
+  staggerDuration: 2.2
+  hitsToDispel: 2
+  dispelDissolveDuration: 0.85
+  contactFlameCost: 1
+  contactFreezeDuration: 0.4
+  knockbackVelocity: {x: 7, y: 5.2}
+  dispelFlameReward: 3
