@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 70ecb0c0874e2e740bcd1fc4c2e0078d, type: 3}
+  m_Name: HeartTreeBossConfig
+  m_EditorClassIdentifier: Assembly-CSharp::Ember.Data.HeartTreeBossConfig
+  bossTitle: THE HOLLOW SOVEREIGN
+  bossSubtitle: Last Warden of the Heart Tree
+  maxHits: 10
+  phase2Threshold: 6
+  phase3Threshold: 3
+  hitsPerStagger: 3
+  staggerDuration: 2.6
+  staggerFlameBonus: 2
+  walkSpeed: 2.6
+  chargeSpeed: 7.4
+  chargeTelegraphDuration: 0.44
+  leapHeight: 6.2
+  leapDuration: 0.78
+  orbChargeDuration: 0.62
+  orbSpeed: 8.8
+  shockwaveSpeed: 9.2
+  orbFlameDamage: 2
+  shockwaveFlameDamage: 2
+  contactFlameCost: 1
+  contactFreezeDuration: 0.42
+  knockbackVelocity: {x: 7.6, y: 5.8}
+  minRetryFlame: 5
+  lowFlameAssistThreshold: 2
+  assistCooldown: 5.5
+  maxAliveAssistEmbers: 2

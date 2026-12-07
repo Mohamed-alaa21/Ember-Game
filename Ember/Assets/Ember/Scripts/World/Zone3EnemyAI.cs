@@ -43,6 +43,15 @@ namespace Ember.World
         public float handBuriedY = -0.74f;
         public float handEruptY = 0.04f;
 
+        [Header("Unity Animator")]
+        public Animator unityAnimator;
+        public bool useUnityAnimator = true;
+
+        static readonly int AnimState = Animator.StringToHash("State");
+        static readonly int AnimIsRanged = Animator.StringToHash("IsRanged");
+
+        bool UsingUnityAnimator => useUnityAnimator && unityAnimator != null && unityAnimator.runtimeAnimatorController != null;
+
         [Header("Visual & Skinned Mesh")]
         public Transform visualRoot;
         public SkinnedMeshRenderer skinnedMesh;
@@ -159,6 +168,9 @@ namespace Ember.World
                     armRestDirs[i] = d.sqrMagnitude > 0.0001f ? d.normalized : Vector3.forward;
                 }
             }
+
+            if (unityAnimator == null && visualRoot != null)
+                unityAnimator = visualRoot.GetComponent<Animator>();
 
             if (Kind != Zone3EnemyKind.HandTrap)
             {
@@ -399,9 +411,14 @@ namespace Ember.World
                 visualRoot.localPosition = new Vector3(jitterX, ly, 0f);
             }
 
-            // Individually animate all 12 grasping arms (writhing outward/inward + twist!)
-            if (handArms != null && armRestDirs != null)
+            if (UsingUnityAnimator && unityAnimator.isActiveAndEnabled)
             {
+                unityAnimator.SetInteger(AnimState, (int)CurrentState);
+                unityAnimator.SetBool(AnimIsRanged, false);
+            }
+            else if (handArms != null && armRestDirs != null)
+            {
+                // Individually animate all 12 grasping arms (writhing outward/inward + twist!)
                 for (int i = 0; i < handArms.Length; i++)
                 {
                     var arm = handArms[i];
@@ -519,6 +536,13 @@ namespace Ember.World
             float targetYaw = facing >= 0f ? facingRightYaw : facingLeftYaw;
             currentYaw = Mathf.LerpAngle(currentYaw, targetYaw, 1f - Mathf.Exp(-7f * dt));
             if (visualRoot != null) visualRoot.localRotation = Quaternion.Euler(0f, currentYaw, 0f);
+
+            if (UsingUnityAnimator && unityAnimator.isActiveAndEnabled)
+            {
+                unityAnimator.SetInteger(AnimState, (int)CurrentState);
+                unityAnimator.SetBool(AnimIsRanged, isPlantRangedCast);
+                return;
+            }
 
             // Upward spline bones: -rx leans forward (-Z), +rx coils backward (+Z)
             float sLow = sway * 5f;
@@ -703,6 +727,13 @@ namespace Ember.World
             float targetYaw = facing >= 0f ? facingRightYaw : facingLeftYaw;
             currentYaw = Mathf.LerpAngle(currentYaw, targetYaw, 1f - Mathf.Exp(-10f * dt));
             if (visualRoot != null) visualRoot.localRotation = Quaternion.Euler(0f, currentYaw, 0f);
+
+            if (UsingUnityAnimator && unityAnimator.isActiveAndEnabled)
+            {
+                unityAnimator.SetInteger(AnimState, (int)CurrentState);
+                unityAnimator.SetBool(AnimIsRanged, false);
+                return;
+            }
 
             float f1 = Mathf.Sin(t * flapFreq);
             float f2 = Mathf.Sin(t * flapFreq - 0.72f); // realistic wingtip aerodynamic lag!

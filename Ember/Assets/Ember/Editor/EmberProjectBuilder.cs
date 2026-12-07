@@ -93,12 +93,12 @@ namespace Ember.Editor
             (118, "Awaken the final Dead Spirit to open the portal down into the roots."),
         };
 
-        [MenuItem("Ember/Rebuild Complete Project (Boot + Zone 1 + Zone 2 + Zone 3)")]
+        [MenuItem("Ember/Rebuild Complete Project (Boot + Zones 1-4)")]
         public static void BuildAllMenu()
         {
             BuildAllCore(captureDir: null);
             EditorUtility.DisplayDialog("Ember Build Complete",
-                "Built Boot, Zone1_GrayEdge, Zone2_Hollow, and Zone3_Bridges (landscape_forest__mountains + Hand Traps, Monster Plants & Vampire Flies).\n\nOpen Boot.unity or any Zone scene and press Play!",
+                "Built Boot, Zone1_GrayEdge, Zone2_Hollow, Zone3_Bridges, and Zone4_HeartTree (with Hollow Sovereign boss fight) plus all 8 native Unity AnimatorControllers & keyframed .anim clips!\n\nOpen Boot.unity or any Zone scene and press Play!",
                 "OK");
         }
 
@@ -149,10 +149,18 @@ namespace Ember.Editor
             var prefabs = CreatePrefabs(assets, mats, configs);
             AssetDatabase.SaveAssets();
 
-            BuildBootScene(assets, mats);
+            var anims = EmberAnimatorBuilder.BuildAllControllers();
+            EmberAnimatorBuilder.AttachControllersToExistingPrefabs(anims);
+            AssetDatabase.SaveAssets();
+
+            BuildBootScene(assets, mats, anims);
             BuildZone1Scene(assets, mats, tiles, configs, prefabs);
             string z2Validation = BuildZone2Core(openWhenDone: false);
             string z3Validation = BuildZone3Core(openWhenDone: false);
+            string z4Validation = BuildZone4Core(anims, openWhenDone: false);
+
+            // Bind generated Unity AnimatorControllers onto all Zone 1-4 prefabs (including newly rebuilt Zone 2/3/4 prefabs!)
+            EmberAnimatorBuilder.AttachControllersToExistingPrefabs(anims);
 
             EditorBuildSettings.scenes = new[]
             {
@@ -160,6 +168,7 @@ namespace Ember.Editor
                 new EditorBuildSettingsScene(Zone1ScenePath, true),
                 new EditorBuildSettingsScene(Zone2ScenePath, true),
                 new EditorBuildSettingsScene(Zone3ScenePath, true),
+                new EditorBuildSettingsScene(Zone4ScenePath, true),
             };
 
             AssetDatabase.SaveAssets();
@@ -169,6 +178,7 @@ namespace Ember.Editor
             Debug.Log(validation);
             Debug.Log(z2Validation);
             Debug.Log(z3Validation);
+            Debug.Log(z4Validation);
 
             if (!string.IsNullOrEmpty(captureDir))
                 CaptureVerificationScreenshots(captureDir);
@@ -1746,7 +1756,7 @@ namespace Ember.Editor
 
         // ---------------- Boot Scene (Live 3D forest.glb + flame_princess.glb Title Diorama) ----------------
 
-        static void BuildBootScene(ArtBundle art, MaterialBundle mats)
+        static void BuildBootScene(ArtBundle art, MaterialBundle mats, EmberAnimatorBuilder.AnimatorBundle anims = null)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -1800,6 +1810,11 @@ namespace Ember.Editor
             var hero = BuildRiggedFlamePrincess(
                 null, "TitleFlamePrincess_3D", art.flamePrincessRig, art, mats,
                 titleIdleOnly: true, out _, out _);
+            if (anims != null && anims.flamePrincess != null)
+            {
+                var fpAnim = hero.GetComponent<FlamePrincessAnimator>();
+                EmberAnimatorBuilder.BindAnimator(hero, anims.flamePrincess, a => { if (fpAnim != null) fpAnim.unityAnimator = a; });
+            }
             hero.transform.position = new Vector3(0f, -2.0f, -1.0f);
             hero.transform.rotation = Quaternion.Euler(0f, -18f, 0f);
             hero.transform.localScale = Vector3.one * 3.05f;

@@ -168,6 +168,10 @@ namespace Ember.Player
                 if (z3 != null)
                     z3.OnLightBurst(origin, effectDur);
 
+                var boss = hits[i].GetComponentInParent<HeartTreeBossAI>();
+                if (boss != null)
+                    boss.OnLightBurst(origin, effectDur);
+
                 var hp = hits[i].GetComponentInParent<HiddenPlatform>();
                 if (hp != null)
                     hp.Reveal(effectDur);

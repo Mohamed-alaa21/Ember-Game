@@ -18,6 +18,7 @@ namespace Ember.Core
         public const string FirstZoneSceneName = "Zone1_GrayEdge";
         public const string SecondZoneSceneName = "Zone2_Hollow";
         public const string ThirdZoneSceneName = "Zone3_Bridges";
+        public const string FourthZoneSceneName = "Zone4_HeartTree";
 
         public bool IsPaused { get; private set; }
         public bool IsOnTitleOrEnd { get; private set; }
@@ -102,6 +103,11 @@ namespace Ember.Core
         public void StartZone3()
         {
             StartZone(ThirdZoneSceneName);
+        }
+
+        public void StartZone4()
+        {
+            StartZone(FourthZoneSceneName);
         }
 
         public void StartZone(string sceneName)
@@ -206,7 +212,10 @@ namespace Ember.Core
                         : "\"Down into the roots, little spark. The Hollow is waiting.\""));
 
             if (EmberRuntimeUI.Instance != null)
-                EmberRuntimeUI.Instance.ShowEndScreen(heading, sub, remainingFlame, spiritsAwakened, embersCollected, wardensFreed, elapsedSeconds);
+            {
+                bool isFinal = cfg != null && cfg.isFinalZone;
+                EmberRuntimeUI.Instance.ShowEndScreen(heading, sub, remainingFlame, spiritsAwakened, embersCollected, wardensFreed, elapsedSeconds, isFinal);
+            }
         }
 
         IEnumerator LoadSceneRoutine(string sceneName, bool showTitleAfter = false)

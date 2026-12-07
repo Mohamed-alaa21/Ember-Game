@@ -50,7 +50,7 @@ MonoBehaviour:
   m_Light2DProvider:
     rid: -2
   m_SelectionSources:
-    rid: 1500283762947391731
+    rid: 1500283785705947138
   m_FalloffIntensity: 0.5
   m_Color: {r: 1, g: 0.72, b: 0.34, a: 1}
   m_Intensity: 1.6
@@ -96,7 +96,7 @@ MonoBehaviour:
     RefIds:
     - rid: -2
       type: {class: , ns: , asm: }
-    - rid: 1500283762947391731
+    - rid: 1500283785705947138
       type: {class: Light2DProviderSources, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.2D.Runtime}
       data:
         m_SelectedHashCode: 3
@@ -7714,6 +7714,7 @@ GameObject:
   m_Component:
   - component: {fileID: 76320675044570244}
   - component: {fileID: 6935062201019264620}
+  - component: {fileID: 680288515974286113}
   m_Layer: 0
   m_Name: FlamePrincess_Rig_3D
   m_TagString: Untagged
@@ -7751,6 +7752,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: da7d00cefba286e47a907be66fd4befb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Ember.Player.FlamePrincessAnimator
+  unityAnimator: {fileID: 680288515974286113}
+  useUnityAnimator: 1
   hips: {fileID: 6986699828224762502}
   torso: {fileID: 697625926410993204}
   head: {fileID: 702916354809702497}
@@ -7766,6 +7769,28 @@ MonoBehaviour:
   castRingRenderer: {fileID: 5671470798648771062}
   footstepSparks: {fileID: 1375280419579733453}
   titleIdleOnly: 0
+--- !u!95 &680288515974286113
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5952339945688719790}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 14ca4e332a372ed4dbf2c253adba47fe, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &6549784636417555163
 GameObject:
   m_ObjectHideFlags: 0
@@ -7878,7 +7903,7 @@ MonoBehaviour:
   m_Light2DProvider:
     rid: -2
   m_SelectionSources:
-    rid: 1500283762947391732
+    rid: 1500283785705947139
   m_FalloffIntensity: 0.5
   m_Color: {r: 1, g: 0.9, b: 0.62, a: 1}
   m_Intensity: 1.05
@@ -7924,7 +7949,7 @@ MonoBehaviour:
     RefIds:
     - rid: -2
       type: {class: , ns: , asm: }
-    - rid: 1500283762947391732
+    - rid: 1500283785705947139
       type: {class: Light2DProviderSources, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.2D.Runtime}
       data:
         m_SelectedHashCode: 3

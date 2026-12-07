@@ -44,6 +44,19 @@ namespace Ember.World
         public float minX;
         public float maxX;
 
+        [Header("Unity Animator")]
+        public Animator unityAnimator;
+        public bool useUnityAnimator = true;
+
+        static readonly int AnimState = Animator.StringToHash("State");
+        static readonly int AnimSpeed = Animator.StringToHash("Speed");
+        static readonly int AnimTelegraph = Animator.StringToHash("Telegraph");
+        static readonly int AnimOrbFired = Animator.StringToHash("OrbFired");
+        static readonly int AnimIsAttacking = Animator.StringToHash("IsAttacking");
+        static readonly int AnimAttack = Animator.StringToHash("Attack");
+
+        bool UsingUnityAnimator => useUnityAnimator && unityAnimator != null && unityAnimator.runtimeAnimatorController != null;
+
         [Header("3D Skinned Rig Root")]
         public Transform yawRoot;
         public SkinnedMeshRenderer skinnedMesh;
@@ -188,6 +201,9 @@ namespace Ember.World
                 minX = spawnPos.x - 3.5f;
                 maxX = spawnPos.x + 3.5f;
             }
+
+            if (unityAnimator == null && yawRoot != null)
+                unityAnimator = yawRoot.GetComponent<Animator>();
 
             currentYaw = facing >= 0f ? facingRightYaw : facingLeftYaw;
             if (yawRoot != null) yawRoot.localRotation = Quaternion.Euler(0f, currentYaw, 0f);
@@ -545,6 +561,8 @@ namespace Ember.World
             {
                 hasAttackedThisCharge = true;
                 attackAnimTimer = 0.28f;
+                if (UsingUnityAnimator && unityAnimator.isActiveAndEnabled)
+                    unityAnimator.SetTrigger(AnimAttack);
                 if (Kind == HollowEnemyKind.AbyssKnight)
                 {
                     slashArcAlpha = 1f;
@@ -738,6 +756,22 @@ namespace Ember.World
             {
                 lastHalfStep = half;
                 if (running && dustParticles != null) dustParticles.Emit(4);
+            }
+
+            if (UsingUnityAnimator && unityAnimator.isActiveAndEnabled)
+            {
+                unityAnimator.SetInteger(AnimState, (int)CurrentState);
+                unityAnimator.SetFloat(AnimSpeed, smoothedSpeed);
+                unityAnimator.SetBool(AnimTelegraph, chargeTelegraphTimer > 0f);
+                unityAnimator.SetBool(AnimOrbFired, orbFiredThisCast);
+                unityAnimator.SetBool(AnimIsAttacking, attackAnimTimer > 0f);
+                if (slashArcRenderer != null)
+                {
+                    slashArcRenderer.enabled = slashArcAlpha > 0.01f;
+                    slashArcRenderer.color = new Color(0.55f, 0.36f, 0.98f, slashArcAlpha * 0.92f);
+                    slashArcRenderer.transform.localScale = new Vector3(facing >= 0f ? -1.45f : 1.45f, 1.45f, 1f);
+                }
+                return;
             }
 
             float sinS = Mathf.Sin(stridePhase);
@@ -967,6 +1001,23 @@ namespace Ember.World
                 lastHalfStep = half;
                 if (galloping && dustParticles != null) dustParticles.Emit(4);
                 else if (smoothedSpeed > 1.2f && dustParticles != null) dustParticles.Emit(1);
+            }
+
+            if (UsingUnityAnimator && unityAnimator.isActiveAndEnabled)
+            {
+                float targetPy = 0f;
+                if (CurrentState == HollowEnemyState.Charging && chargeTelegraphTimer <= 0f && chargeRecoveryTimer <= 0f && attackAnimTimer > 0f)
+                {
+                    float lu = 1f - (attackAnimTimer / 0.28f);
+                    targetPy = Mathf.Sin(lu * Mathf.PI) * 0.26f;
+                }
+                pounceHeight = Mathf.Lerp(pounceHeight, targetPy, 1f - Mathf.Exp(-18f * dt));
+                unityAnimator.SetInteger(AnimState, (int)CurrentState);
+                unityAnimator.SetFloat(AnimSpeed, smoothedSpeed);
+                unityAnimator.SetBool(AnimTelegraph, chargeTelegraphTimer > 0f);
+                unityAnimator.SetBool(AnimOrbFired, false);
+                unityAnimator.SetBool(AnimIsAttacking, attackAnimTimer > 0f);
+                return;
             }
 
             float sinS = Mathf.Sin(stridePhase);

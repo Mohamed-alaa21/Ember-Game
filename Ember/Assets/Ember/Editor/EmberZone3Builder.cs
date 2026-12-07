@@ -345,6 +345,18 @@ namespace Ember.Editor
             var flyPrefab = BuildVampireFlyPrefab(flyRig, enemyMatPalette, flyCfg,
                 sprFreed, unlitMat, partShardMat, partGlowMat, partSparkMat);
             var collapsePrefab = BuildZ3CollapsingBridgePrefab(sprCollapse, worldRestoreMat != null ? worldRestoreMat : unlitMat);
+            var handCtrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(EmberAnimatorBuilder.AnimRoot + "/Zone3/GroundHandTrap.controller");
+            var plantCtrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(EmberAnimatorBuilder.AnimRoot + "/Zone3/MonsterPlant.controller");
+            var flyCtrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(EmberAnimatorBuilder.AnimRoot + "/Zone3/VampireFly.controller");
+            if (handCtrl != null && plantCtrl != null && flyCtrl != null)
+            {
+                EmberAnimatorBuilder.AttachControllersToExistingPrefabs(new EmberAnimatorBuilder.AnimatorBundle
+                {
+                    handTrap = handCtrl,
+                    monsterPlant = plantCtrl,
+                    vampireFly = flyCtrl
+                });
+            }
             AssetDatabase.SaveAssets();
 
             // 6) Build Zone3_Bridges.unity Scene

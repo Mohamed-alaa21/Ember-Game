@@ -165,6 +165,8 @@ MonoBehaviour:
   isEliteGuardian: 0
   minX: 0
   maxX: 0
+  unityAnimator: {fileID: 6423803941572035345}
+  useUnityAnimator: 1
   yawRoot: {fileID: 1233852286373042778}
   skinnedMesh: {fileID: 7381245335303462279}
   facingRightYaw: -64
@@ -542,7 +544,7 @@ MonoBehaviour:
   m_Light2DProvider:
     rid: -2
   m_SelectionSources:
-    rid: 1500283762947391748
+    rid: 1500283785705947157
   m_FalloffIntensity: 0.5
   m_Color: {r: 0.46, g: 0.22, b: 0.88, a: 1}
   m_Intensity: 0
@@ -588,7 +590,7 @@ MonoBehaviour:
     RefIds:
     - rid: -2
       type: {class: , ns: , asm: }
-    - rid: 1500283762947391748
+    - rid: 1500283785705947157
       type: {class: Light2DProviderSources, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.2D.Runtime}
       data:
         m_SelectedHashCode: 3
@@ -8157,6 +8159,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1233852286373042778}
+  - component: {fileID: 6423803941572035345}
   m_Layer: 0
   m_Name: YawRoot
   m_TagString: Untagged
@@ -8181,3 +8184,25 @@ Transform:
   - {fileID: 4481117169944866527}
   m_Father: {fileID: 4600221384769195830}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!95 &6423803941572035345
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8547899692132554631}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 48446fb4bd5e38c4f9eb32c5621762a1, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0

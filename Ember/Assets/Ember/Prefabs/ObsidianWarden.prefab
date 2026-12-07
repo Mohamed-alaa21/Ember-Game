@@ -101,6 +101,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3111255885233647248}
+  - component: {fileID: 8781854534669367562}
   m_Layer: 0
   m_Name: Visual
   m_TagString: Untagged
@@ -132,6 +133,28 @@ Transform:
   - {fileID: 8189356161990657164}
   m_Father: {fileID: 6713008258542334576}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!95 &8781854534669367562
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1606534929898053499}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 5b4e86abeccf8254c8d9da6d23a6f182, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &3596712010849695279
 GameObject:
   m_ObjectHideFlags: 0
@@ -7896,6 +7919,8 @@ MonoBehaviour:
   minX: 0
   maxX: 0
   spriteFacesLeft: 1
+  unityAnimator: {fileID: 8781854534669367562}
+  useUnityAnimator: 1
   visualRoot: {fileID: 3111255885233647248}
   torsoPivot: {fileID: 1461477398283516632}
   headPivot: {fileID: 7418571047120073071}

@@ -150,6 +150,11 @@ namespace Ember.Core
             unlockedStems++;
         }
 
+        public void UnlockAllMusicLayers()
+        {
+            unlockedStems = Mathf.Max(4, stemSources.Count);
+        }
+
         /// <summary>Starts or crossfades into a zone's synchronized adaptive music stems & ambience (FR-AUD-01).</summary>
         public void StartZoneAudio(AudioClip[] stems, AudioClip wind, AudioClip birds, float fadeDuration = 2f)
         {

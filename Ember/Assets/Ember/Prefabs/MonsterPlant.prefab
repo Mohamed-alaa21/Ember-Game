@@ -2714,6 +2714,8 @@ MonoBehaviour:
   maxX: 0
   handBuriedY: -0.74
   handEruptY: 0.04
+  unityAnimator: {fileID: 8914773886533413092}
+  useUnityAnimator: 1
   visualRoot: {fileID: 6929348640934319549}
   skinnedMesh: {fileID: 2950568764346431493}
   vortexRoot: {fileID: 0}
@@ -7513,6 +7515,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6929348640934319549}
+  - component: {fileID: 8914773886533413092}
   m_Layer: 0
   m_Name: YawRoot
   m_TagString: Untagged
@@ -7537,6 +7540,28 @@ Transform:
   - {fileID: 3640069585594311768}
   m_Father: {fileID: 8566423405251442869}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!95 &8914773886533413092
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6616197905348850259}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: ef88d94f681749a4e9117526e3e08de2, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &7765917497377284776
 GameObject:
   m_ObjectHideFlags: 0

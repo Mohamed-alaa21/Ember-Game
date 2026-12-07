@@ -84,6 +84,7 @@ namespace Ember.Editor
             if (File.Exists(Zone1ScenePath)) list.Add(new EditorBuildSettingsScene(Zone1ScenePath, true));
             if (File.Exists(Zone2ScenePath)) list.Add(new EditorBuildSettingsScene(Zone2ScenePath, true));
             if (File.Exists(Zone3ScenePath)) list.Add(new EditorBuildSettingsScene(Zone3ScenePath, true));
+            if (File.Exists(Zone4ScenePath)) list.Add(new EditorBuildSettingsScene(Zone4ScenePath, true));
             EditorBuildSettings.scenes = list.ToArray();
         }
 
@@ -359,6 +360,16 @@ namespace Ember.Editor
             var wolfPrefab = BuildHollowWolfPrefab(wolfRig, hollowMats, wolfCfg,
                 sprFreed, sprSoftGlow, unlitMat, partShardMat, partGlowMat, partSparkMat);
             var hiddenPlatPrefab = BuildZ2HiddenPlatformPrefab(sprHidden, unlitMat);
+            var knightCtrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(EmberAnimatorBuilder.AnimRoot + "/Knight/AbyssKnight.controller");
+            var wolfCtrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(EmberAnimatorBuilder.AnimRoot + "/Wolf/GreatGreyWolf.controller");
+            if (knightCtrl != null && wolfCtrl != null)
+            {
+                EmberAnimatorBuilder.AttachControllersToExistingPrefabs(new EmberAnimatorBuilder.AnimatorBundle
+                {
+                    knight = knightCtrl,
+                    wolf = wolfCtrl
+                });
+            }
             AssetDatabase.SaveAssets();
 
             // 6) Build Zone2_Hollow.unity scene

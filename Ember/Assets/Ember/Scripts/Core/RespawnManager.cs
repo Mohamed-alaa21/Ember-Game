@@ -22,6 +22,7 @@ namespace Ember.Core
         public float fadeInSeconds = 0.55f;
 
         Vector3 checkpointPosition;
+        int checkpointMinFlame;
         bool isRespawning;
 
         public Vector3 ActiveCheckpoint => checkpointPosition;
@@ -50,9 +51,10 @@ namespace Ember.Core
                 playerFlame.OnExtinguished -= HandleExtinguished;
         }
 
-        public void SetCheckpoint(Vector3 worldPosition)
+        public void SetCheckpoint(Vector3 worldPosition, int minRespawnFlame = 0)
         {
             checkpointPosition = worldPosition;
+            checkpointMinFlame = Mathf.Max(0, minRespawnFlame);
         }
 
         void HandleExtinguished()
@@ -87,7 +89,11 @@ namespace Ember.Core
                 playerController.SetSafePosition(checkpointPosition);
             }
             if (playerFlame != null)
+            {
                 playerFlame.ResetToRespawnValue();
+                if (checkpointMinFlame > playerFlame.Current)
+                    playerFlame.SetImmediate(checkpointMinFlame, notify: true);
+            }
 
             if (playerVisuals != null)
                 playerVisuals.ResetAfterRespawn();
@@ -99,11 +105,15 @@ namespace Ember.Core
 
             var hollowEnemies = FindObjectsByType<HollowEnemyAI>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             foreach (var he in hollowEnemies)
-                he.RespawnEnemy();
+                if (he.gameObject.activeInHierarchy) he.RespawnEnemy();
 
             var z3Enemies = FindObjectsByType<Zone3EnemyAI>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             foreach (var z3 in z3Enemies)
-                z3.RespawnEnemy();
+                if (z3.gameObject.activeInHierarchy) z3.RespawnEnemy();
+
+            var bosses = FindObjectsByType<HeartTreeBossAI>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var b in bosses)
+                b.ResetBossForRespawn();
 
             var activeOrbs = FindObjectsByType<DarkOrb>(FindObjectsSortMode.None);
             foreach (var orb in activeOrbs)

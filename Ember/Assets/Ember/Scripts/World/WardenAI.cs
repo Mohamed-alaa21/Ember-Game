@@ -41,6 +41,18 @@ namespace Ember.World
         [Tooltip("Source warden.png rig faces LEFT (-X) at scale.x = +1.")]
         public bool spriteFacesLeft = true;
 
+        [Header("Unity Animator")]
+        public Animator unityAnimator;
+        public bool useUnityAnimator = true;
+
+        static readonly int AnimState = Animator.StringToHash("State");
+        static readonly int AnimTelegraph = Animator.StringToHash("Telegraph");
+        static readonly int AnimIsAttacking = Animator.StringToHash("IsAttacking");
+        static readonly int AnimIsKneeling = Animator.StringToHash("IsKneeling");
+        static readonly int AnimSlash = Animator.StringToHash("Slash");
+
+        bool UsingUnityAnimator => useUnityAnimator && unityAnimator != null && unityAnimator.runtimeAnimatorController != null;
+
         [Header("Articulated Rig Parts (SRS 6.3 step 4)")]
         public Transform visualRoot;
         public Transform torsoPivot;
@@ -141,6 +153,9 @@ namespace Ember.World
                 minX = spawnPos.x - 3f;
                 maxX = spawnPos.x + 3f;
             }
+
+            if (unityAnimator == null && visualRoot != null)
+                unityAnimator = visualRoot.GetComponent<Animator>();
 
             hasRig = torsoPivot != null && swordPivot != null && legFrontPivot != null && legBackPivot != null;
             if (hasRig)
@@ -358,6 +373,8 @@ namespace Ember.World
             slashArcAlpha = 1f;
             AudioManager.Play(SfxId.Dash, 0.65f, 0.14f); // crisp metallic wind cleave whoosh
             if (slashSparks != null) slashSparks.Emit(12);
+            if (UsingUnityAnimator && unityAnimator.isActiveAndEnabled)
+                unityAnimator.SetTrigger(AnimSlash);
         }
 
         void TickBackAway(float dt)
@@ -539,6 +556,36 @@ namespace Ember.World
                 lastStrideHalfStep = halfStep;
                 if (isRunning && dustParticles != null)
                     dustParticles.Emit(3);
+            }
+
+            if (UsingUnityAnimator && unityAnimator.isActiveAndEnabled)
+            {
+                unityAnimator.SetBool(AnimIsKneeling, false);
+                unityAnimator.SetInteger(AnimState, (int)CurrentState);
+                unityAnimator.SetBool(AnimTelegraph, chargeTelegraphTimer > 0f);
+                unityAnimator.SetBool(AnimIsAttacking, slashAnimTimer > 0f);
+
+                // Keep emissive eye glint & crescent slash arc active over the Unity Animator!
+                Color eCol = CurrentState == WardenState.Staggered
+                    ? new Color(1f, 0.72f, 0.25f, 0.65f)
+                    : (CurrentState == WardenState.Charging
+                        ? new Color(1f, 0.32f, 0.14f, 0.98f)
+                        : new Color(0.92f, 0.35f, 0.25f, CurrentState == WardenState.BackingAway ? 0.14f : 0.28f + 0.08f * Mathf.Sin(time * 3.1f)));
+                float eScale = CurrentState == WardenState.Charging ? 0.28f : (CurrentState == WardenState.Staggered ? 0.20f : 0.16f);
+                if (eyeGlintRenderer != null && CurrentState != WardenState.Dispelled)
+                {
+                    eyeGlintRenderer.color = eCol;
+                    eyeGlintRenderer.transform.localScale = new Vector3(eScale * 1.4f, eScale * 0.72f, 1f);
+                }
+                if (slashArcRenderer != null)
+                {
+                    float a = Mathf.Clamp01(slashArcAlpha);
+                    slashArcRenderer.color = new Color(1f, 0.85f, 0.75f, a);
+                    float sc = Mathf.Lerp(1.15f, 1.62f, 1f - a);
+                    slashArcRenderer.transform.localScale = new Vector3(sc, sc * 1.08f, 1f);
+                    slashArcRenderer.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-26f, 22f, 1f - a));
+                }
+                return;
             }
 
             float sinS = Mathf.Sin(stridePhase);

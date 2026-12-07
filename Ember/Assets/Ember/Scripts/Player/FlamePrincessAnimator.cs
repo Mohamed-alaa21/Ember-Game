@@ -23,6 +23,25 @@ namespace Ember.Player
     /// </summary>
     public class FlamePrincessAnimator : MonoBehaviour
     {
+        [Header("Unity Animator")]
+        [Tooltip("Native Unity AnimatorController driving keyframed .anim clips under Assets/Ember/Animations/FlamePrincess.")]
+        public Animator unityAnimator;
+        public bool useUnityAnimator = true;
+
+        static readonly int AnimSpeed = Animator.StringToHash("Speed");
+        static readonly int AnimVelY = Animator.StringToHash("VelY");
+        static readonly int AnimGrounded = Animator.StringToHash("IsGrounded");
+        static readonly int AnimDashing = Animator.StringToHash("IsDashing");
+        static readonly int AnimCrouching = Animator.StringToHash("IsCrouching");
+        static readonly int AnimChanneling = Animator.StringToHash("IsChanneling");
+        static readonly int AnimExtinguished = Animator.StringToHash("IsExtinguished");
+        static readonly int AnimFireball = Animator.StringToHash("Fireball");
+        static readonly int AnimLightBurst = Animator.StringToHash("LightBurst");
+        static readonly int AnimHurt = Animator.StringToHash("Hurt");
+        static readonly int AnimLand = Animator.StringToHash("Land");
+
+        bool UsingUnityAnimator => useUnityAnimator && unityAnimator != null && unityAnimator.runtimeAnimatorController != null;
+
         [Header("11-Bone Skeleton Transforms")]
         public Transform hips;
         public Transform torso;
@@ -81,6 +100,7 @@ namespace Ember.Player
 
         void Awake()
         {
+            if (unityAnimator == null) unityAnimator = GetComponent<Animator>();
             hasBones = hips != null && torso != null && head != null
                        && armL != null && armR != null && legFront != null && legBack != null;
             if (hasBones)
@@ -96,11 +116,15 @@ namespace Ember.Player
             fireballTimer = FireballDuration;
             float ay = Mathf.Clamp(worldDir.y, -0.85f, 0.95f);
             fireballAimPitch = ay * 42f;
+            if (UsingUnityAnimator && unityAnimator.isActiveAndEnabled)
+                unityAnimator.SetTrigger(AnimFireball);
         }
 
         public void TriggerLightBurst()
         {
             burstPoseTimer = BurstDuration;
+            if (UsingUnityAnimator && unityAnimator.isActiveAndEnabled)
+                unityAnimator.SetTrigger(AnimLightBurst);
         }
 
         public void TriggerJump()
@@ -114,11 +138,15 @@ namespace Ember.Player
         {
             landTimer = LandDuration;
             if (footstepSparks != null) footstepSparks.Emit(7);
+            if (UsingUnityAnimator && unityAnimator.isActiveAndEnabled)
+                unityAnimator.SetTrigger(AnimLand);
         }
 
         public void TriggerHurt()
         {
             hurtTimer = HurtDuration;
+            if (UsingUnityAnimator && unityAnimator.isActiveAndEnabled)
+                unityAnimator.SetTrigger(AnimHurt);
         }
 
         public void SetSparkChanneling(bool active, float progress)
@@ -131,6 +159,8 @@ namespace Ember.Player
         {
             isExtinguishing = true;
             extinguishTimer = 0f;
+            if (UsingUnityAnimator && unityAnimator.isActiveAndEnabled)
+                unityAnimator.SetBool(AnimExtinguished, true);
         }
 
         public void ResetAfterRespawn()
@@ -143,6 +173,17 @@ namespace Ember.Player
             landTimer = 0f;
             isChannelingSpark = false;
             prevWorldX = transform.position.x;
+            if (UsingUnityAnimator && unityAnimator.isActiveAndEnabled)
+            {
+                unityAnimator.SetBool(AnimExtinguished, false);
+                unityAnimator.SetBool(AnimChanneling, false);
+                unityAnimator.SetBool(AnimDashing, false);
+                unityAnimator.SetBool(AnimCrouching, false);
+                unityAnimator.ResetTrigger(AnimFireball);
+                unityAnimator.ResetTrigger(AnimLightBurst);
+                unityAnimator.ResetTrigger(AnimHurt);
+                unityAnimator.ResetTrigger(AnimLand);
+            }
         }
 
         void Update()
@@ -184,6 +225,37 @@ namespace Ember.Player
             {
                 // Softly drift stride phase toward neutral when stopped
                 stridePhase = Mathf.Lerp(stridePhase, Mathf.Round(stridePhase / Mathf.PI) * Mathf.PI, dt * 5f);
+            }
+
+            // Native Unity Animator path (keeps palm flare, blast ring, and footstep sparks active!)
+            if (UsingUnityAnimator && unityAnimator.isActiveAndEnabled)
+            {
+                unityAnimator.SetFloat(AnimSpeed, smoothedSpeed);
+                unityAnimator.SetFloat(AnimVelY, velY);
+                unityAnimator.SetBool(AnimGrounded, grounded);
+                unityAnimator.SetBool(AnimDashing, dashing);
+                unityAnimator.SetBool(AnimCrouching, crouching && grounded);
+                unityAnimator.SetBool(AnimChanneling, isChannelingSpark);
+                unityAnimator.SetBool(AnimExtinguished, isExtinguishing);
+
+                float fa = 0f, ra = 0f, rs = 0.2f;
+                if (fireballTimer > 0f)
+                {
+                    float u = 1f - Mathf.Clamp01(fireballTimer / FireballDuration);
+                    if (u < 0.16f)
+                    {
+                        fa = (u / 0.16f) * 0.65f;
+                    }
+                    else
+                    {
+                        float su = (u - 0.16f) / 0.84f;
+                        fa = Mathf.Clamp01(1f - su * 1.45f);
+                        ra = Mathf.Clamp01(1f - su * 1.25f) * 0.85f;
+                        rs = Mathf.Lerp(0.18f, 0.72f, su);
+                    }
+                }
+                UpdateCastFx(fa, ra, rs);
+                return;
             }
 
             float t = Time.time;
@@ -471,6 +543,11 @@ namespace Ember.Player
             legFront.localRotation = qLegF;
             legBack.localRotation = qLegB;
 
+            UpdateCastFx(flareAlpha, ringAlpha, ringScale);
+        }
+
+        void UpdateCastFx(float flareAlpha, float ringAlpha, float ringScale)
+        {
             // Update palm flare & blast ring during Fireball cast (or soft glow while channeling Spark!)
             float sparkGlow = isChannelingSpark ? (0.35f + 0.45f * sparkProgress) : 0f;
             if (castFlareRenderer != null)

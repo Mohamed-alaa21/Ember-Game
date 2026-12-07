@@ -44,6 +44,22 @@ namespace Ember.UI
         Text endTitleText;
         Text endQuoteText;
         Text endStatsText;
+        Text endPrimaryBtnText;
+        bool endScreenIsFinal;
+
+        // Top-center Boss Health Bar (Zone 4: The Hollow Sovereign)
+        GameObject bossBarPanel;
+        Image bossBarBorder;
+        Image bossBarFill;
+        RectTransform bossBarFillRect;
+        Text bossNameText;
+        Text bossPhaseText;
+        Text bossHpCountText;
+        bool bossBarWanted;
+        float bossBarFlashTimer;
+        int bossBarPhase = 1;
+        float bossBarDisplayFill = 1f;
+        float bossBarTargetFill = 1f;
 
         // Settings controls (shared)
         Slider musicSlider, sfxSlider, voiceSlider;
@@ -130,6 +146,12 @@ namespace Ember.UI
 
             if (showBar)
                 UpdateFlameHealthBar();
+
+            bool showBoss = bossBarWanted && !onMenu && !paused;
+            if (bossBarPanel != null && bossBarPanel.activeSelf != showBoss)
+                bossBarPanel.SetActive(showBoss);
+            if (showBoss)
+                TickBossHealthBarVisuals();
 
             if (debugVisible && debugText != null)
             {
@@ -333,6 +355,9 @@ namespace Ember.UI
             // Always-visible sleek Flame / Health Bar HUD (top-left)
             BuildFlameHealthBar(root);
 
+            // Top-center Boss Health Bar (hidden until the Zone 4 Hollow Sovereign awakens)
+            BuildBossHealthBar(root);
+
             // Optional F1 Debug Flame Counter (positioned cleanly beneath the health bar)
             debugPanel = MakeRect("DebugFlameCounter", root, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(360f, 112f), new Vector2(208f, -196f));
             debugPanel.AddComponent<Image>().color = new Color(0.03f, 0.04f, 0.07f, 0.78f);
@@ -415,6 +440,108 @@ namespace Ember.UI
             flameHudPanel.SetActive(false);
         }
 
+        void BuildBossHealthBar(Transform root)
+        {
+            bossBarPanel = MakeRect("BossHealthBar", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(720f, 88f), new Vector2(120f, -68f));
+            bossBarBorder = bossBarPanel.AddComponent<Image>();
+            bossBarBorder.color = new Color(0.86f, 0.34f, 0.24f, 0.72f);
+            bossBarBorder.raycastTarget = false;
+
+            var inner = MakeRect("Inner", bossBarPanel.transform, Vector2.zero, Vector2.one, new Vector2(-4f, -4f), Vector2.zero);
+            var innerImg = inner.AddComponent<Image>();
+            innerImg.color = new Color(0.045f, 0.042f, 0.078f, 0.88f);
+            innerImg.raycastTarget = false;
+
+            bossNameText = MakeText("BossName", inner.transform, "THE HOLLOW SOVEREIGN", 20, ColCream, TextAnchor.MiddleLeft,
+                new Vector2(0.03f, 0.56f), new Vector2(0.68f, 0.94f));
+            bossNameText.fontStyle = FontStyle.Bold;
+            bossNameText.raycastTarget = false;
+
+            bossHpCountText = MakeText("BossHp", inner.transform, "10 / 10", 17, ColAmber, TextAnchor.MiddleRight,
+                new Vector2(0.70f, 0.56f), new Vector2(0.97f, 0.94f));
+            bossHpCountText.fontStyle = FontStyle.Bold;
+            bossHpCountText.raycastTarget = false;
+
+            // Main health track
+            var track = MakeRect("Track", inner.transform, new Vector2(0.03f, 0.28f), new Vector2(0.97f, 0.52f), Vector2.zero, Vector2.zero);
+            var trackImg = track.AddComponent<Image>();
+            trackImg.color = new Color(0.14f, 0.12f, 0.20f, 0.95f);
+            trackImg.raycastTarget = false;
+
+            var fillGo = MakeRect("Fill", track.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            bossBarFillRect = fillGo.GetComponent<RectTransform>();
+            bossBarFill = fillGo.AddComponent<Image>();
+            bossBarFill.color = new Color(0.76f, 0.22f, 0.42f, 1f);
+            bossBarFill.raycastTarget = false;
+
+            // Phase threshold divider notches (30% Phase III, 60% Phase II)
+            foreach (float frac in new[] { 0.30f, 0.60f })
+            {
+                var notch = MakeRect("PhaseNotch", track.transform, new Vector2(frac, 0f), new Vector2(frac, 1f), new Vector2(3f, 4f), Vector2.zero);
+                var nImg = notch.AddComponent<Image>();
+                nImg.color = new Color(1f, 0.90f, 0.64f, 0.85f);
+                nImg.raycastTarget = false;
+            }
+
+            bossPhaseText = MakeText("PhaseLbl", inner.transform, "PHASE I  ·  THE COLD VIGIL", 13, ColMuted, TextAnchor.MiddleCenter,
+                new Vector2(0.03f, 0.03f), new Vector2(0.97f, 0.26f));
+            bossPhaseText.raycastTarget = false;
+
+            bossBarPanel.SetActive(false);
+        }
+
+        void TickBossHealthBarVisuals()
+        {
+            float dt = Time.unscaledDeltaTime;
+            if (bossBarFlashTimer > 0f) bossBarFlashTimer = Mathf.Max(0f, bossBarFlashTimer - dt);
+            bossBarDisplayFill = Mathf.Lerp(bossBarDisplayFill, bossBarTargetFill, 1f - Mathf.Exp(-10f * dt));
+            if (bossBarFillRect != null)
+                bossBarFillRect.anchorMax = new Vector2(Mathf.Clamp01(bossBarDisplayFill), 1f);
+
+            float fl = bossBarFlashTimer / 0.28f;
+            Color phaseCol = bossBarPhase >= 3
+                ? new Color(1.00f, 0.56f, 0.14f, 1f)
+                : (bossBarPhase == 2 ? new Color(0.90f, 0.20f, 0.44f, 1f) : new Color(0.62f, 0.28f, 0.88f, 1f));
+            if (bossBarFill != null)
+                bossBarFill.color = Color.Lerp(phaseCol, Color.white, fl * 0.65f);
+            if (bossBarBorder != null)
+                bossBarBorder.color = Color.Lerp(new Color(phaseCol.r, phaseCol.g, phaseCol.b, 0.72f), ColAmber, fl);
+        }
+
+        public void ShowBossHealthBar(string title, string subtitle, int cur, int max, int phase)
+        {
+            bossBarWanted = true;
+            if (bossNameText != null)
+                bossNameText.text = string.IsNullOrEmpty(title) ? "THE HOLLOW SOVEREIGN" : title.ToUpperInvariant();
+            bossBarDisplayFill = max > 0 ? Mathf.Clamp01((float)cur / max) : 0f;
+            UpdateBossHealthBar(cur, max, phase, flash: true);
+            if (bossBarPanel != null) bossBarPanel.SetActive(true);
+        }
+
+        public void UpdateBossHealthBar(int cur, int max, int phase, bool flash = false)
+        {
+            bossBarPhase = Mathf.Clamp(phase, 1, 3);
+            bossBarTargetFill = max > 0 ? Mathf.Clamp01((float)cur / max) : 0f;
+            if (flash) bossBarFlashTimer = 0.28f;
+            if (bossHpCountText != null) bossHpCountText.text = $"{Mathf.Max(0, cur)} / {Mathf.Max(1, max)}";
+            if (bossPhaseText != null)
+            {
+                bossPhaseText.text = bossBarPhase switch
+                {
+                    1 => "PHASE I  ·  THE COLD VIGIL",
+                    2 => "PHASE II  ·  GRIEF UNBOUND",
+                    _ => "PHASE III  ·  THE CRACKING GLASS"
+                };
+                bossPhaseText.color = bossBarPhase >= 3 ? ColAmber : (bossBarPhase == 2 ? new Color(1f, 0.68f, 0.78f, 1f) : ColMuted);
+            }
+        }
+
+        public void HideBossHealthBar()
+        {
+            bossBarWanted = false;
+            if (bossBarPanel != null) bossBarPanel.SetActive(false);
+        }
+
         void BuildTitlePanel(Transform root)
         {
             titlePanel = MakeRect("TitlePanel", root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
@@ -429,24 +556,25 @@ namespace Ember.UI
             title.fontStyle = FontStyle.Bold;
             AddShadow(title.gameObject, new Color(1f, 0.48f, 0.10f, 0.45f), new Vector2(0f, -4f));
 
-            var tagline = MakeText("Tagline", titlePanel.transform, "ZONE I: GRAY EDGE   ·   ZONE II: HOLLOW   ·   ZONE III: BROKEN BRIDGES", 20, ColAmber, TextAnchor.MiddleCenter,
-                new Vector2(0.08f, 0.60f), new Vector2(0.92f, 0.67f));
+            var tagline = MakeText("Tagline", titlePanel.transform, "GRAY EDGE  ·  THE HOLLOW  ·  BROKEN BRIDGES  ·  THE HEART TREE", 19, ColAmber, TextAnchor.MiddleCenter,
+                new Vector2(0.06f, 0.61f), new Vector2(0.94f, 0.67f));
 
-            var quote = MakeText("Quote", titlePanel.transform, "\"Little spark. You are all the light I have left.\"", 21, ColMuted, TextAnchor.MiddleCenter,
-                new Vector2(0.2f, 0.54f), new Vector2(0.8f, 0.60f));
+            var quote = MakeText("Quote", titlePanel.transform, "\"Little spark. You are all the light I have left.\"", 20, ColMuted, TextAnchor.MiddleCenter,
+                new Vector2(0.2f, 0.55f), new Vector2(0.8f, 0.61f));
             quote.fontStyle = FontStyle.Italic;
 
-            MakeButton(titlePanel.transform, "PLAY ZONE I  ·  GRAY EDGE", new Vector2(0f, -38f), new Vector2(360f, 50f), () => GameFlow.Instance?.StartNewRun(), highlight: true);
-            MakeButton(titlePanel.transform, "PLAY ZONE II  ·  HOLLOW", new Vector2(0f, -96f), new Vector2(360f, 48f), () => GameFlow.Instance?.StartZone2(), highlight: true);
-            MakeButton(titlePanel.transform, "PLAY ZONE III  ·  BRIDGES", new Vector2(0f, -152f), new Vector2(360f, 48f), () => GameFlow.Instance?.StartZone3(), highlight: true);
-            MakeButton(titlePanel.transform, "SETTINGS", new Vector2(0f, -212f), new Vector2(360f, 44f), () => OpenSettings(fromTitle: true));
-            MakeButton(titlePanel.transform, "CREDITS", new Vector2(0f, -264f), new Vector2(360f, 44f), () =>
+            MakeButton(titlePanel.transform, "PLAY ZONE I  ·  GRAY EDGE", new Vector2(0f, -14f), new Vector2(390f, 46f), () => GameFlow.Instance?.StartNewRun(), highlight: true);
+            MakeButton(titlePanel.transform, "PLAY ZONE II  ·  HOLLOW", new Vector2(0f, -66f), new Vector2(390f, 44f), () => GameFlow.Instance?.StartZone2(), highlight: true);
+            MakeButton(titlePanel.transform, "PLAY ZONE III  ·  BRIDGES", new Vector2(0f, -116f), new Vector2(390f, 44f), () => GameFlow.Instance?.StartZone3(), highlight: true);
+            MakeButton(titlePanel.transform, "PLAY ZONE IV  ·  HEART TREE", new Vector2(0f, -166f), new Vector2(390f, 46f), () => GameFlow.Instance?.StartZone4(), highlight: true);
+            MakeButton(titlePanel.transform, "SETTINGS", new Vector2(0f, -224f), new Vector2(390f, 40f), () => OpenSettings(fromTitle: true));
+            MakeButton(titlePanel.transform, "CREDITS", new Vector2(0f, -270f), new Vector2(390f, 40f), () =>
             {
                 AudioManager.Play(SfxId.UiClick, 0.7f, 0f);
                 titlePanel.SetActive(false);
                 creditsPanel.SetActive(true);
             });
-            MakeButton(titlePanel.transform, "QUIT", new Vector2(0f, -316f), new Vector2(360f, 44f), () => GameFlow.Instance?.QuitGame());
+            MakeButton(titlePanel.transform, "QUIT", new Vector2(0f, -316f), new Vector2(390f, 40f), () => GameFlow.Instance?.QuitGame());
 
             var footer = MakeText("ControlsHint", titlePanel.transform,
                 "A / D  Move   ·   S / C / Ctrl  Crouch   ·   Space / W  Jump   ·   Shift  Dash (-1)   ·   F / J  Fireball (-1)   ·   Q  Burst (-1)   ·   E  Spark (-2)",
@@ -562,7 +690,12 @@ namespace Ember.UI
             endStatsText = MakeText("Stats", card.transform, "", 22, ColAmber, TextAnchor.MiddleCenter,
                 new Vector2(0.1f, 0.30f), new Vector2(0.9f, 0.60f));
 
-            MakeButton(card.transform, "REPLAY ZONE", new Vector2(-142f, -182f), new Vector2(250f, 54f), () => GameFlow.Instance?.RestartCurrentZone(), highlight: true);
+            var primaryBtn = MakeButton(card.transform, "REPLAY ZONE", new Vector2(-142f, -182f), new Vector2(250f, 54f), () =>
+            {
+                if (endScreenIsFinal) GameFlow.Instance?.StartNewRun();
+                else GameFlow.Instance?.RestartCurrentZone();
+            }, highlight: true);
+            endPrimaryBtnText = primaryBtn.GetComponentInChildren<Text>();
             MakeButton(card.transform, "TITLE SCREEN", new Vector2(142f, -182f), new Vector2(250f, 54f), () => GameFlow.Instance?.ReturnToTitle());
         }
 
@@ -611,6 +744,7 @@ namespace Ember.UI
         public void ShowTitleScreen()
         {
             HideAllMenus();
+            HideBossHealthBar();
             if (flameHudPanel != null) flameHudPanel.SetActive(false);
             SetSubtitleAlpha(0f);
             SetHintAlpha(0f);
@@ -623,6 +757,7 @@ namespace Ember.UI
             HideAllMenus();
             if (pausePanel != null) pausePanel.SetActive(show);
             if (flameHudPanel != null) flameHudPanel.SetActive(!show && trackedFlame != null);
+            if (bossBarPanel != null) bossBarPanel.SetActive(!show && bossBarWanted);
         }
 
         public void ShowGameplayHUD(Flame flame, PlayerAbilities abilities)
@@ -630,6 +765,7 @@ namespace Ember.UI
             trackedFlame = flame;
             trackedAbilities = abilities;
             lastDisplayedFlame = -1;
+            HideBossHealthBar();
             HideAllMenus();
             if (flameHudPanel != null && trackedFlame != null)
             {
@@ -638,23 +774,32 @@ namespace Ember.UI
             }
         }
 
-        public void ShowEndScreen(string heading, string quote, int flameLeft, int spirits, int embers, int wardensFreed, float seconds)
+        public void ShowEndScreen(string heading, string quote, int flameLeft, int spirits, int embers, int wardensFreed, float seconds, bool isFinalEnding = false)
         {
+            endScreenIsFinal = isFinalEnding;
             HideAllMenus();
+            HideBossHealthBar();
             if (flameHudPanel != null) flameHudPanel.SetActive(false);
             SetSubtitleAlpha(0f);
             SetHintAlpha(0f);
             int mins = Mathf.FloorToInt(seconds / 60f);
             int secs = Mathf.FloorToInt(seconds % 60f);
-            if (endTitleText != null) endTitleText.text = heading;
+            if (endTitleText != null)
+            {
+                endTitleText.text = heading;
+                endTitleText.fontSize = isFinalEnding ? 36 : 46;
+                endTitleText.color = isFinalEnding ? ColAmber : ColTeal;
+            }
             if (endQuoteText != null) endQuoteText.text = quote;
+            if (endPrimaryBtnText != null) endPrimaryBtnText.text = isFinalEnding ? "PLAY AGAIN" : "REPLAY ZONE";
             if (endStatsText != null)
             {
+                string flameLabel = isFinalEnding ? "Light Returned to Heart Tree" : "Flame Carried Forward";
                 endStatsText.text =
-                    $"Flame Carried Forward:   {flameLeft} / 10\n" +
+                    $"{flameLabel}:   {flameLeft} / 10\n" +
                     $"Dead Spirits Awakened:   {spirits}\n" +
                     $"Embers Gathered:   {embers}\n" +
-                    $"Wardens Freed:   {wardensFreed}\n" +
+                    $"Guardians Freed:   {wardensFreed}\n" +
                     $"Time:   {mins:00}:{secs:00}";
             }
             if (endPanel != null) endPanel.SetActive(true);

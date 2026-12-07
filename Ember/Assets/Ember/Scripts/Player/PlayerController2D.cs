@@ -318,8 +318,12 @@ namespace Ember.Player
             int count = Physics2D.OverlapBox(center, size, 0f, groundFilter, groundHits);
             for (int i = 0; i < count; i++)
             {
-                if (groundHits[i] != null && groundHits[i] != col)
-                    return true;
+                var hit = groundHits[i];
+                if (hit == null || hit == col) continue;
+                // Ignore one-way PlatformEffector2D ledges while jumping up through them or overlapping their underside
+                if (hit.usedByEffector && (rb.linearVelocity.y > 0.25f || b.min.y < hit.bounds.max.y - 0.18f))
+                    continue;
+                return true;
             }
             return false;
         }
@@ -367,8 +371,11 @@ namespace Ember.Player
             int count = Physics2D.OverlapBox(center, size, 0f, groundFilter, groundHits);
             for (int i = 0; i < count; i++)
             {
-                if (groundHits[i] != null && groundHits[i] != col)
-                    return true;
+                var hit = groundHits[i];
+                if (hit == null || hit == col) continue;
+                // One-way jump-through branches should never trap the player in a crouch
+                if (hit.usedByEffector) continue;
+                return true;
             }
             return false;
         }

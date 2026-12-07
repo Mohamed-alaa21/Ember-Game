@@ -337,6 +337,23 @@ namespace Ember.Core
             StartCoroutine(ExitZoneRoutine());
         }
 
+        public void TriggerHeartTreeEnding(int remainingFlameOverride = -1)
+        {
+            if (zoneFinished) return;
+            zoneFinished = true;
+            int rem = remainingFlameOverride >= 0 ? remainingFlameOverride : (playerFlame != null ? playerFlame.Current : 0);
+            if (GameFlow.Instance != null)
+            {
+                GameFlow.Instance.CompleteZone(
+                    config,
+                    rem,
+                    AwakenedSpirits,
+                    EmbersCollected,
+                    WardensFreed,
+                    ElapsedSeconds);
+            }
+        }
+
         IEnumerator ExitZoneRoutine()
         {
             if (player != null)

@@ -96,6 +96,14 @@ namespace Ember.Player
                     return;
                 }
 
+                var boss = c.GetComponentInParent<HeartTreeBossAI>();
+                if (boss != null && !boss.IsDefeated)
+                {
+                    boss.OnFireballHit(staggerDuration);
+                    Dissipate(hits[i].point, new Color(1f, 0.78f, 0.28f, 1f), 22);
+                    return;
+                }
+
                 var thorns = c.GetComponentInParent<ThornBarrier>();
                 if (thorns != null && !thorns.IsBurned)
                 {
