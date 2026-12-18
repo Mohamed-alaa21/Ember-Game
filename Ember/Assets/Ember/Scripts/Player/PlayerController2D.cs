@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using Ember.Core;
 using Ember.Data;
+using Ember.World;
 
 namespace Ember.Player
 {
@@ -57,6 +58,7 @@ namespace Ember.Player
         float stunTimer;
         float invincibilityTimer;
         Vector2 lastSafePosition;
+        MovingPlatform groundPlatform; // set by CheckGrounded when we stand on a moving platform
 
         readonly List<Collider2D> groundHits = new List<Collider2D>();
         ContactFilter2D groundFilter;
@@ -146,13 +148,18 @@ namespace Ember.Player
             float dt = Time.fixedDeltaTime;
             IsGrounded = CheckGrounded();
 
+            // ride the moving platform: move with it by the same amount it moved
+            if (groundPlatform != null && !isJumping)
+                rb.position += groundPlatform.Delta;
+
             if (IsGrounded)
             {
                 coyoteTimer = CoyoteTime;
                 if (rb.linearVelocity.y <= 0.1f) isJumping = false;
 
-                // Record safe ground only when both feet margins are solidly supported
-                if (CheckSolidFootMargin())
+                // Record safe ground only when both feet margins are solidly supported.
+                // not on a moving platform though, it won't be there when we respawn
+                if (groundPlatform == null && CheckSolidFootMargin())
                     lastSafePosition = rb.position;
             }
             else
@@ -311,6 +318,7 @@ namespace Ember.Player
 
         bool CheckGrounded()
         {
+            groundPlatform = null;
             Bounds b = col.bounds;
             Vector2 center = new Vector2(b.center.x, b.min.y - GroundCheckDepth * 0.5f);
             Vector2 size = new Vector2(b.size.x * 0.86f, GroundCheckDepth);
@@ -323,6 +331,7 @@ namespace Ember.Player
                 // Ignore one-way PlatformEffector2D ledges while jumping up through them or overlapping their underside
                 if (hit.usedByEffector && (rb.linearVelocity.y > 0.25f || b.min.y < hit.bounds.max.y - 0.18f))
                     continue;
+                groundPlatform = hit.GetComponent<MovingPlatform>();
                 return true;
             }
             return false;

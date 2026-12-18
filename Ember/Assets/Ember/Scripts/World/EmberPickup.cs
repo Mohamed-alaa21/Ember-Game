@@ -13,6 +13,8 @@ namespace Ember.World
         public Transform visual;
         public Light2D orbLight;
         public ParticleSystem collectBurst;
+        [Tooltip("Degrees per second around the Y axis, like a spinning coin")]
+        public float spinSpeed = 140f;
 
         Vector3 basePos;
         float phase;
@@ -33,6 +35,7 @@ namespace Ember.World
             {
                 visual.localPosition = basePos + new Vector3(0f, bob, 0f);
                 visual.localScale = new Vector3(pulse, pulse, 1f);
+                visual.Rotate(0f, spinSpeed * Time.deltaTime, 0f);
             }
             if (orbLight != null)
                 orbLight.intensity = 0.95f + Mathf.Sin(Time.time * 4.5f + phase) * 0.18f;
