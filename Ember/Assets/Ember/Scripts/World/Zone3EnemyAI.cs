@@ -13,19 +13,16 @@ namespace Ember.World
         Telegraph,
         Attacking,
         Retracting,
-        Suppressed, // pushed back / forced underground by Light Burst [Q]
+        Suppressed, // pushed back by Light Burst
         Staggered,
         Dispelled
     }
 
-    /// <summary>
-    /// 3D skinned-rig AI & procedural animator for Zone 3 (The Broken Bridges) enemies:
-    ///   - HandTrap (hand_monster.glb): 12 grasping arms + spinning ground vortex that lurk beneath the ground,
-    ///     shudder in warning when the player steps close, then erupt straight skyward to snatch & drain Flame!
-    ///   - MonsterPlant (monster_plant.glb): swaying bioluminescent carnivorous plant with lunge chomp & venom spit.
-    ///   - VampireFly (vampire_fly.glb): flapping 11-bone aerial hunter patrolling chasms & swooping down at the player.
-    /// Dispelling any enemy grants Flame health (clamped to max 10) and releases a rising Freed Spirit.
-    /// </summary>
+    // Zone 3 enemies, all three kinds share this script:
+    //  - HandTrap: arms hiding under the ground, they shake when you get close then shoot up and grab you
+    //  - MonsterPlant: sways in place, bites if you are close, spits if you are further away
+    //  - VampireFly: flies over the gaps and swoops down at the player
+    // Killing one gives Flame back and spawns a freed spirit.
     [RequireComponent(typeof(Collider2D))]
     public class Zone3EnemyAI : MonoBehaviour
     {
@@ -39,7 +36,7 @@ namespace Ember.World
         public Zone3EnemyConfig config;
         public float minX;
         public float maxX;
-        [Tooltip("For HandTrap: buried Y offset fraction while lurking (keeps eerie fingertips peeking above the vortex).")]
+        [Tooltip("HandTrap only: how deep it hides while waiting")]
         public float handBuriedY = -0.74f;
         public float handEruptY = 0.04f;
 
@@ -52,7 +49,7 @@ namespace Ember.World
 
         bool UsingUnityAnimator => useUnityAnimator && unityAnimator != null && unityAnimator.runtimeAnimatorController != null;
 
-        [Header("Visual & Skinned Mesh")]
+        [Header("Visual & Mesh")]
         public Transform visualRoot;
         public SkinnedMeshRenderer skinnedMesh;
         public Transform vortexRoot;
@@ -61,10 +58,10 @@ namespace Ember.World
         public float facingRightYaw = -68f;
         public float facingLeftYaw = 68f;
 
-        [Header("HandTrap Bones (12 individual arms)")]
+        [Header("HandTrap Bones")]
         public Transform[] handArms;
 
-        [Header("MonsterPlant Bones (6-bone spline)")]
+        [Header("MonsterPlant Bones")]
         public Transform plantBase;
         public Transform stemLow;
         public Transform stemMid;
@@ -74,7 +71,7 @@ namespace Ember.World
         public DarkOrb venomOrbPrefab;
         public Transform spitSpawnPoint;
 
-        [Header("VampireFly Bones (11-bone skeleton)")]
+        [Header("VampireFly Bones")]
         public Transform flyBody;
         public Transform flyChest;
         public Transform flyHead;
@@ -113,19 +110,19 @@ namespace Ember.World
         bool actionFiredThisState;
         bool isPlantRangedCast;
 
-        // HandTrap dynamic emerge progress (0 = buried lurking fingertips, 1 = fully erupted skyward!)
+        // HandTrap emerge amount, 0 = hidden, 1 = fully out
         float handEmerge01;
         float handClawCurl01;
         float vortexSpinAngle;
         Vector3[] armRestDirs;
 
-        // VampireFly hover & swoop curve
+        // fly hover / swoop
         Vector3 swoopStart;
         Vector3 swoopTarget;
         float swoopElapsed;
         float suppressDir = 1f;
 
-        // Combat status
+        // combat
         int staggerHits;
         float hitFlash;
         float dispelProgress;
@@ -273,9 +270,7 @@ namespace Ember.World
             return true;
         }
 
-        // =================================================================
-        // 1. GROUND HAND TRAP (hand_monster.glb — 12 arms + spinning vortex)
-        // =================================================================
+        // ---------- HandTrap ----------
         void TickHandTrap(float dt)
         {
             float t = Time.time + animSeed;
@@ -305,7 +300,7 @@ namespace Ember.World
                 case Zone3EnemyState.Telegraph:
                     stateTimer -= dt;
                     targetEmerge = 0.24f + Mathf.Sin(t * 42f) * 0.05f;
-                    targetCurl = -0.35f; // fingers splay wide open right before snapping shut!
+                    targetCurl = -0.35f; // open the fingers before closing
                     emergeSpeed = 16f;
                     spinSpeed = 290f;
                     lightInt = 1.65f;
@@ -326,14 +321,14 @@ namespace Ember.World
                     stateTimer -= dt;
                     float u = 1f - Mathf.Clamp01(stateTimer / Mathf.Max(0.05f, AttackDur));
                     targetEmerge = 1.0f;
-                    // Shoot straight up splayed, then SNAP inward into a clutching claw cage!
+                    // go straight up open, then close
                     targetCurl = u < 0.28f ? -0.32f : Mathf.Lerp(-0.32f, 0.88f, Mathf.Clamp01((u - 0.28f) / 0.35f));
                     emergeSpeed = 24f;
                     spinSpeed = 380f;
                     lightInt = 2.05f;
                     lightCol = new Color(0.92f, 0.20f, 0.42f, 1f);
 
-                    // Grab damage check during active eruption burst!
+                    // only hurts while erupting
                     if (!actionFiredThisState && u >= 0.10f && u <= 0.78f && PlayerAliveAndReady(out Vector2 gd))
                     {
                         if (!player.IsInvincible && Mathf.Abs(gd.x) <= 1.25f && gd.y >= -0.2f && gd.y <= 1.85f)
@@ -367,7 +362,7 @@ namespace Ember.World
 
                 case Zone3EnemyState.Suppressed:
                     stateTimer -= dt;
-                    targetEmerge = -0.18f; // Driven deep underground by Light Burst [Q]!
+                    targetEmerge = -0.18f; // pushed underground by Light Burst
                     targetCurl = 0.65f;
                     emergeSpeed = 12f;
                     spinSpeed = 18f;
@@ -378,7 +373,7 @@ namespace Ember.World
 
                 case Zone3EnemyState.Staggered:
                     stateTimer -= dt;
-                    targetEmerge = 0.68f; // Exposed scorching hands so 2nd Fireball finishes it cleanly!
+                    targetEmerge = 0.68f; // stay half out so the 2nd fireball can hit
                     targetCurl = -0.42f;
                     emergeSpeed = 14f;
                     spinSpeed = 32f;
@@ -418,7 +413,7 @@ namespace Ember.World
             }
             else if (handArms != null && armRestDirs != null)
             {
-                // Individually animate all 12 grasping arms (writhing outward/inward + twist!)
+                // animate each arm
                 for (int i = 0; i < handArms.Length; i++)
                 {
                     var arm = handArms[i];
@@ -427,7 +422,7 @@ namespace Ember.World
                     float writhe = Mathf.Sin(phase) * (CurrentState == Zone3EnemyState.Attacking ? 15f : 8f);
                     float twist = Mathf.Cos(phase * 0.8f) * 14f;
                     Vector3 radial = armRestDirs[i];
-                    // Positive handClawCurl01 tilts each arm INWARD toward trap center (0, y, 0)!
+                    // positive curl tilts the arm towards the center
                     float tilt = handClawCurl01 * 26f + writhe;
                     float rx = radial.z * tilt;
                     float rz = -radial.x * tilt;
@@ -438,7 +433,7 @@ namespace Ember.World
             if (vortexRoot != null)
             {
                 vortexSpinAngle += spinSpeed * dt;
-                // Tilt slightly toward orthographic camera (24 deg X) so the swirling ground portal is always unmistakably readable!
+                // tilt it a bit towards the camera so you can see the portal on the ground
                 vortexRoot.localRotation = Quaternion.Euler(24f, vortexSpinAngle, 0f);
                 float vSc = CurrentState == Zone3EnemyState.Attacking ? 1.18f : (CurrentState == Zone3EnemyState.Telegraph ? 1.10f : 1.0f);
                 vortexRoot.localScale = Vector3.Lerp(vortexRoot.localScale, Vector3.one * vSc, dt * 10f);
@@ -451,9 +446,7 @@ namespace Ember.World
             }
         }
 
-        // =================================================================
-        // 2. MONSTER PLANT (monster_plant.glb — 6-bone chomper & spitter)
-        // =================================================================
+        // ---------- MonsterPlant ----------
         void TickMonsterPlant(float dt)
         {
             float t = Time.time + animSeed;
@@ -544,7 +537,7 @@ namespace Ember.World
                 return;
             }
 
-            // Upward spline bones: -rx leans forward (-Z), +rx coils backward (+Z)
+            // -rx leans forward, +rx leans back
             float sLow = sway * 5f;
             float sMid = sway * 8f - 4f;
             float sNk = -sway2 * 9f - 4f;
@@ -555,18 +548,18 @@ namespace Ember.World
             if (CurrentState == Zone3EnemyState.Telegraph)
             {
                 blend = 14f;
-                sLow = 14f; sMid = 20f; sNk = 16f; sHd = -12f; sJaw = -34f; // coil wide open!
+                sLow = 14f; sMid = 20f; sNk = 16f; sHd = -12f; sJaw = -34f; // open mouth
             }
             else if (CurrentState == Zone3EnemyState.Attacking)
             {
                 blend = 26f;
                 sLow = -18f; sMid = -26f; sNk = -22f; sHd = 14f;
-                sJaw = isPlantRangedCast ? -28f : 12f; // violent jaw snap shut on chomp!
+                sJaw = isPlantRangedCast ? -28f : 12f; // bite
             }
             else if (CurrentState == Zone3EnemyState.Suppressed)
             {
                 blend = 10f;
-                sLow = 22f; sMid = 24f; sNk = 18f; sHd = 10f; sJaw = 4f; // wilt away from Light Burst
+                sLow = 22f; sMid = 24f; sNk = 18f; sHd = 10f; sJaw = 4f; // pulls back from Light Burst
             }
             else if (CurrentState == Zone3EnemyState.Staggered || CurrentState == Zone3EnemyState.Dispelled)
             {
@@ -609,9 +602,7 @@ namespace Ember.World
             if (accentSparks != null) accentSparks.Emit(14);
         }
 
-        // =================================================================
-        // 3. VAMPIRE FLY (vampire_fly.glb — 11-bone flapping aerial hunter)
-        // =================================================================
+        // ---------- VampireFly ----------
         void TickVampireFly(float dt)
         {
             float t = Time.time + animSeed;
@@ -652,7 +643,7 @@ namespace Ember.World
                     stateTimer -= dt;
                     flapFreq = 20f;
                     flapAmp = 44f;
-                    bodyPitch = 16f; // rear up high before diving!
+                    bodyPitch = 16f; // rear up before diving
                     transform.position += Vector3.up * (1.25f * dt);
                     if (stateTimer <= 0f)
                     {
@@ -667,7 +658,7 @@ namespace Ember.World
                 {
                     flapFreq = 16f;
                     flapAmp = 26f;
-                    bodyPitch = -32f; // predatory nose-dive!
+                    bodyPitch = -32f; // dive
                     float dur = Mathf.Max(0.42f, Vector2.Distance(swoopStart, swoopTarget) / Mathf.Max(2f, SwoopSpd));
                     swoopElapsed += dt;
                     float u = Mathf.Clamp01(swoopElapsed / dur);
@@ -736,12 +727,12 @@ namespace Ember.World
             }
 
             float f1 = Mathf.Sin(t * flapFreq);
-            float f2 = Mathf.Sin(t * flapFreq - 0.72f); // realistic wingtip aerodynamic lag!
+            float f2 = Mathf.Sin(t * flapFreq - 0.72f); // tips lag behind a little
             float k = 1f - Mathf.Exp(-18f * dt);
             LerpRot(flyBody, new Vector3(bodyPitch + f1 * 4f, 0f, 0f), k);
             LerpRot(flyChest, new Vector3(-f1 * 5f, 0f, 0f), k);
             LerpRot(flyHead, new Vector3(-bodyPitch * 0.55f, 0f, 0f), k);
-            // WingL is +X, WingR is -X -> symmetric flapping around Z + forward sweep around Y!
+            // WingL is +X, WingR is -X, flap around Z and sweep around Y
             LerpRot(wingLIn, new Vector3(0f, f1 * 18f, f1 * flapAmp), k);
             LerpRot(wingLOut, new Vector3(0f, f2 * 12f, f2 * (flapAmp * 0.78f)), k);
             LerpRot(wingRIn, new Vector3(0f, -f1 * 18f, -f1 * flapAmp), k);
@@ -752,9 +743,7 @@ namespace Ember.World
             LerpRot(flyTail, new Vector3(-10f + f2 * 18f, Mathf.Sin(t * 4f) * 10f, 0f), k);
         }
 
-        // =================================================================
-        // SHARED COMBAT REACTIONS (Fireball, Light Burst, Contact, Kill Heal)
-        // =================================================================
+        // ---------- hits / damage (shared) ----------
         public void OnLightBurst(Vector2 origin, float duration)
         {
             if (CurrentState == Zone3EnemyState.Dispelled) return;
@@ -861,7 +850,7 @@ namespace Ember.World
 
         void OnTriggerStay2D(Collider2D other)
         {
-            if (Kind == Zone3EnemyKind.HandTrap) return; // HandTrap only damages during active eruption snatch!
+            if (Kind == Zone3EnemyKind.HandTrap) return; // HandTrap only hurts when it erupts
             if (CurrentState == Zone3EnemyState.Staggered || CurrentState == Zone3EnemyState.Dispelled || CurrentState == Zone3EnemyState.Suppressed)
                 return;
             if (!other.CompareTag("Player")) return;
@@ -884,7 +873,7 @@ namespace Ember.World
             mpb.SetFloat(PropCharge, charge);
             mpb.SetFloat(PropDispel, dispel);
             if (Kind == Zone3EnemyKind.HandTrap)
-                mpb.SetFloat(PropClipY, spawnPos.y - 0.04f); // Cleanly clips buried arm bases beneath the solid ground surface!
+                mpb.SetFloat(PropClipY, spawnPos.y - 0.04f); // hide the part of the arms that is under the ground
             skinnedMesh.SetPropertyBlock(mpb);
         }
     }

@@ -2,10 +2,7 @@ using UnityEngine;
 
 namespace Ember.World
 {
-    /// <summary>
-    /// Holds a decorative Obsidian Warden in its gentle breathing kneeling pose via
-    /// Unity's ObsidianWarden.controller Animator (SRS §4.6: kneeling Wardens around the Heart Tree trunk).
-    /// </summary>
+    // Decoration around the heart tree: a Warden that just stays kneeling (IsKneeling in the animator).
     public class KneelingWardenStatue : MonoBehaviour
     {
         static readonly int AnimIsKneeling = Animator.StringToHash("IsKneeling");

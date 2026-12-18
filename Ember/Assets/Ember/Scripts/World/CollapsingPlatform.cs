@@ -3,10 +3,7 @@ using UnityEngine;
 
 namespace Ember.World
 {
-    /// <summary>
-    /// Zone 3 collapsing bridge platform (SRS 4.4, 5.1).
-    /// Shakes & falls 0.6 s after the Spirit lands on it, then reforms after 3 s.
-    /// </summary>
+    // Zone 3 bridge piece. Shakes then falls after the player lands on it, comes back after 3 s.
     [RequireComponent(typeof(Collider2D))]
     public class CollapsingPlatform : MonoBehaviour
     {
@@ -28,7 +25,7 @@ namespace Ember.World
         void OnCollisionEnter2D(Collision2D collision)
         {
             if (triggered || !collision.collider.CompareTag("Player")) return;
-            // Only collapse when landed on from above
+            // only when landing on top
             if (collision.collider.bounds.min.y >= col.bounds.center.y)
                 StartCoroutine(CollapseRoutine());
         }

@@ -16,16 +16,10 @@ using Ember.World;
 
 namespace Ember.Editor
 {
-    /// <summary>
-    /// Companion partial builder for Zone 3: The Broken Bridges (SRS 4.1, 4.4, 4.6, 5.3).
-    ///   - 3D Environment: landscape_forest__mountains.glb (snow-capped alpine peaks + pine forests + sky panorama)
-    ///   - 3D Enemies (8 total — SRS 4.1):
-    ///       * 3 Ground Hand Traps (hand_monster.glb — 12 individual erupting arms + spinning ground vortex!)
-    ///       * 3 Vampire Flies (vampire_fly.glb — 11-bone flapping & swooping aerial predators)
-    ///       * 2 Monster Plants (monster_plant.glb — 6-bone glowing violet chompers & venom spitters)
-    ///   - Mechanics: Collapsing rope bridges (0.6 s warn, 3 s reform), 2 Dash chasms, Thorn Barrier shortcut,
-    ///     2 Dead Spirits, 3 Embers (SRS budget: 6 of 6 — PASS), Flame heal (+3) on enemy kill.
-    /// </summary>
+    // Builds Zone 3 (The Broken Bridges).
+    // Background: the mountains model. Enemies: 3 hand traps, 3 vampire flies, 2 monster plants.
+    // Level: collapsing bridges over 3 chasms, 2 dash gaps, a thorn barrier on the upper path,
+    // 2 dead spirits and 3 embers (budget 6 / 6).
     public static partial class EmberProjectBuilder
     {
         const string Zone3ScenePath = SceneDir + "/Zone3_Bridges.unity";
@@ -80,7 +74,7 @@ namespace Ember.Editor
             if (spiritPrefab == null || emberPrefab == null || deadSpiritPrefab == null || lanternPrefab == null || thornPrefab == null || portalPrefab == null)
                 throw new Exception("Shared prefabs missing — run 'Ember > Rebuild Complete Project (Boot + Zone 1 + Zone 2 + Zone 3)' first.");
 
-            // 1) Import landscape_forest__mountains.glb (EMBL, 9 submeshes) + textures & sky panorama
+            // 1) mountains model + textures + sky
             var meshRestoreShader = Shader.Find("Ember/URP2D/Mesh-Lit-ColorRestore")
                 ?? throw new Exception("Missing shader Ember/URP2D/Mesh-Lit-ColorRestore");
             var envMats = new Material[9];
@@ -111,7 +105,7 @@ namespace Ember.Editor
                 out _);
             Sprite skyPanorama = ImportSprite(ModelsForestZ3Tex + "/z3_sky_panorama.png", 16f, new Vector2(0.5f, 0.5f), false);
 
-            // 2) Import Zone 3 Enemy Textures, Materials & Skinned Rigs
+            // 2) enemy textures, materials and rigs
             var enemyShader = Shader.Find("Ember/URP2D/HollowEnemy-Lit")
                 ?? throw new Exception("Missing shader Ember/URP2D/HollowEnemy-Lit");
             var flyTex = ConfigureTexture(ModelsZ3EnemiesTex + "/z3_fly_albedo.png", false, 512);
@@ -193,7 +187,7 @@ namespace Ember.Editor
                 "HandTrap_Vortex",
                 out _);
 
-            // 3) Import Zone 3 Tiles, Collapsing Bridge Sprite & Venom Orb Sprite
+            // 3) tiles, bridge sprite, venom orb sprite
             var mid = new Vector2(0.5f, 0.5f);
             Sprite sprTop = ImportSprite(ArtTiles + "/z3_tile_top.png", 1.0f, mid, true);
             Sprite sprFill = ImportSprite(ArtTiles + "/z3_tile_fill.png", 1.0f, mid, true);
@@ -216,7 +210,7 @@ namespace Ember.Editor
             var partSparkMat = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/Mat_ParticleSpark.mat");
             var partShardMat = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/Mat_ParticleGlassShard.mat");
 
-            // 4) ScriptableObjects (SRS 4.1, 4.4, 4.6)
+            // 4) configs
             var handCfg = LoadOrCreate<Zone3EnemyConfig>(ConfigDir + "/Z3Config_HandTrap.asset", x =>
             {
                 x.kind = Zone3EnemyKind.HandTrap;
@@ -318,14 +312,14 @@ namespace Ember.Editor
                 x.isFinalZone = false;
                 x.requiredDeadSpirits = 2;
                 x.emberBudget = 3;
-                x.activeWardenCount = 8; // 3 Hand Traps + 3 Vampire Flies + 2 Monster Plants = 8 (SRS 4.1)
-                x.requiredAbilitySpends = 2; // 2 Dash gaps -> 2*2 + 2 = 6 of 6 PASS!
+                x.activeWardenCount = 8; // 3 traps + 3 flies + 2 plants
+                x.requiredAbilitySpends = 2; // 2 dash gaps: 2*2 + 2 = 6
                 x.dashUnlockedAtStart = true;
                 x.fireballUnlockedAtStart = true;
                 x.lightBurstUnlockedAtStart = true;
                 x.skyFogColor = new Color(0.085f, 0.115f, 0.185f, 1f);
                 x.ambientLightColor = new Color(0.74f, 0.82f, 0.96f, 1f);
-                x.ambientLightIntensity = 0.54f; // Crisp windy twilight alpine atmosphere
+                x.ambientLightIntensity = 0.54f;
                 x.spiritRestoreRadius = 28f;
                 x.musicCrossfadeSeconds = 2f;
                 x.openingNarration = z3Open;
@@ -336,7 +330,7 @@ namespace Ember.Editor
             });
             AssetDatabase.SaveAssets();
 
-            // 5) Build Zone 3 Prefabs
+            // 5) prefabs
             var venomPrefab = BuildVenomOrbPrefab(sprVenom, sprSoftGlow, sprSpark, unlitMat, partGlowMat);
             var handPrefab = BuildHandTrapPrefab(handRig, enemyMatPalette, vortexMesh, matVortexSpiral, matVortexPit,
                 handCfg, sprFreed, unlitMat, partShardMat, partGlowMat, partSparkMat);
@@ -359,10 +353,10 @@ namespace Ember.Editor
             }
             AssetDatabase.SaveAssets();
 
-            // 6) Build Zone3_Bridges.unity Scene
+            // 6) the scene
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // Re-load tile assets AFTER NewScene so Unity never leaves null references!
+            // load the tiles again after NewScene, the old references are gone
             var tileTop = AssetDatabase.LoadAssetAtPath<Tile>(TileAssetDir + "/Z3_Tile_Top.asset");
             var tileFill = AssetDatabase.LoadAssetAtPath<Tile>(TileAssetDir + "/Z3_Tile_Fill.asset");
             var tileBridge = AssetDatabase.LoadAssetAtPath<Tile>(TileAssetDir + "/Z3_Tile_Bridge.asset");
@@ -429,24 +423,24 @@ namespace Ember.Editor
             AddWall(-0.5f);
             AddWall(156.5f);
 
-            // Solid alpine cliff islands (156 u wide)
-            PaintCliff(0, 17, 3);     // Start cliff + Hand Trap #1 (@12.5)
-            // Chasm 1 (x=18..29, 12 u) -> 3 Collapsing Bridges + Vampire Fly #1
-            PaintCliff(30, 45, 3);    // Island 2 + Monster Plant #1 (@39.5)
-            // Dash Gap #1 (x=46..51, 6 u) -> Jump + Dash [Shift]!
-            PaintCliff(52, 72, 4);    // Island 3 + Dead Spirit #1 (@55.5) + Hand Trap #2 (@63.5) + Thorn shortcut above
-            // Chasm 2 (x=73..87, 15 u) -> 3 Collapsing Bridges + Vampire Fly #2
-            PaintCliff(88, 106, 4);   // Island 4 + Monster Plant #2 (@96.5) + Hand Trap #3 (@102.0)
-            // Dash Gap #2 (x=107..112, 6 u) -> Jump + Dash [Shift]!
-            PaintCliff(113, 125, 4);  // Island 5 + Ember #3 (@117.5)
-            // Chasm 3 (x=126..135, 10 u) -> 2 Collapsing Bridges + Vampire Fly #3
-            PaintCliff(136, 145, 4);  // Summit Dead Spirit #2 (@140.5)
-            PaintCliff(146, 155, 5);  // Exit Portal grove (@150.5)
+            // ground islands
+            PaintCliff(0, 17, 3); // start, hand trap 1
+            // chasm 1 (18..29): 3 bridges + fly 1
+            PaintCliff(30, 45, 3); // island 2, plant 1
+            // dash gap 1 (46..51)
+            PaintCliff(52, 72, 4); // island 3: spirit 1, hand trap 2, thorns on the upper path
+            // chasm 2 (73..87): 3 bridges + fly 2
+            PaintCliff(88, 106, 4); // island 4: plant 2, hand trap 3
+            // dash gap 2 (107..112)
+            PaintCliff(113, 125, 4); // island 5, ember 3
+            // chasm 3 (126..135): 2 bridges + fly 3
+            PaintCliff(136, 145, 4); // spirit 2
+            PaintCliff(146, 155, 5); // exit portal
 
-            // Sturdy elevated timber dodge bridges & Thorn-Barrier upper shortcut (all strictly +2.0 u step-ups!)
-            PaintTimberBridge(34, 37, 5); // Island 2 dodge ledge (+2 u above y=3, holds Ember #1)
-            PaintTimberBridge(59, 88, 6); // Upper safer rope bridge shortcut gated by Thorn Barrier @64.5 (+2 u above y=4!)
-            PaintTimberBridge(91, 94, 6); // Island 4 dodge ledge (+2 u above y=4)
+            // wooden ledges + the upper shortcut. each one is 2 u higher so you can jump on it
+            PaintTimberBridge(34, 37, 5); // ledge on island 2 (ember 1)
+            PaintTimberBridge(59, 88, 6); // upper shortcut, blocked by the thorns at 64.5
+            PaintTimberBridge(91, 94, 6); // ledge on island 4
 
             tilemap.RefreshAllTiles();
             tilemap.CompressBounds();
@@ -468,7 +462,7 @@ namespace Ember.Editor
             zoneMgr.introDropHeight = 5.5f;
             zoneMgr.introDropDuration = 1.05f;
 
-            // ---- Player (Flame Princess 11-bone 3D rig!) ----
+            // ---- Player ----
             Vector3 playerStart = new Vector3(4.5f, 3.58f, 0f);
             var playerGo = (GameObject)PrefabUtility.InstantiatePrefab(spiritPrefab);
             playerGo.name = "Spirit (Player)";
@@ -479,7 +473,7 @@ namespace Ember.Editor
             respawnMgr.playerFlame = playerGo.GetComponent<Flame>();
             respawnMgr.playerVisuals = playerGo.GetComponent<FlameVisuals>();
 
-            // ---- Camera & Global Lighting ----
+            // ---- Camera / lighting ----
             var camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
             var cam = camGo.AddComponent<Camera>();
@@ -509,18 +503,18 @@ namespace Ember.Editor
             // ---- Entities ----
             var entities = new GameObject("Zone Entities").transform;
 
-            // 8 Collapsing Rope Bridges across the 3 chasms (SRS 4.4: 0.6 s shake -> fall, 3 s reform!)
+            // collapsing bridges over the 3 chasms
             Vector2[] collapsingCoords =
             {
-                // Chasm 1 (x=18..29, y=3)
+                // chasm 1
                 new Vector2(20.0f, 2.80f),
                 new Vector2(24.0f, 2.80f),
                 new Vector2(28.0f, 2.80f),
-                // Chasm 2 (x=73..87, y=4)
+                // chasm 2
                 new Vector2(75.3f, 3.80f),
                 new Vector2(80.0f, 3.80f),
                 new Vector2(84.7f, 3.80f),
-                // Chasm 3 (x=126..135, y=4)
+                // chasm 3
                 new Vector2(128.4f, 3.80f),
                 new Vector2(133.1f, 3.80f),
             };
@@ -531,16 +525,16 @@ namespace Ember.Editor
                 cg.transform.position = new Vector3(collapsingCoords[i].x, collapsingCoords[i].y, -0.05f);
             }
 
-            // Thorn Barrier gating the safer upper shortcut bridge (SRS 4.4!)
+            // thorns blocking the upper path
             var thGo = (GameObject)PrefabUtility.InstantiatePrefab(thornPrefab, entities);
             thGo.name = "ThornShortcut_UpperBridge";
             thGo.transform.position = new Vector3(64.5f, 6.0f, -0.1f);
 
-            // 3 Embers (exact SRS 4.1 Zone 3 budget: 3 start + 3 Embers = 6 vs 6 required -> PASS!)
+            // 3 embers (3 start + 3 = 6)
             Vector2[] emberCoords =
             {
                 new Vector2(35.5f, 5.65f),
-                new Vector2(80.0f, 4.75f), // Above middle collapsing plank (reachable without spending extra Fireball on shortcut!)
+                new Vector2(80.0f, 4.75f), // over the middle bridge, so you don't need the shortcut to get it
                 new Vector2(117.5f, 4.65f),
             };
             for (int i = 0; i < emberCoords.Length; i++)
@@ -550,7 +544,7 @@ namespace Ember.Editor
                 eg.transform.position = new Vector3(emberCoords[i].x, emberCoords[i].y, -0.15f);
             }
 
-            // 2 Dead Spirits (exact SRS 4.1 / 4.6 count & memories!)
+            // 2 dead spirits
             var spiritDefs = new (float x, float y, StoryLine mem)[]
             {
                 (55.5f, 4f, z3Mem1),
@@ -567,7 +561,7 @@ namespace Ember.Editor
                 ds.unlocksFireball = false;
             }
 
-            // 7 Bridgehead Ember Lanterns (shoot with Fireball for warm alpine beacons!)
+            // lanterns at the bridge ends
             Vector2[] lanternCoords =
             {
                 new Vector2(8.0f, 3f),
@@ -585,12 +579,12 @@ namespace Ember.Editor
                 lg.transform.position = new Vector3(lanternCoords[i].x, lanternCoords[i].y, 0.05f);
             }
 
-            // ---- 8 Zone 3 Enemies (3 Ground Hand Traps + 2 Monster Plants + 3 Vampire Flies = 8, SRS 4.1!) ----
+            // ---- enemies ----
             Vector2[] handTrapCoords =
             {
-                new Vector2(12.5f, 3.0f),  // Opening cliff — teaches erupting ground Hand Trap safely!
-                new Vector2(63.5f, 4.0f),  // Below upper rope-bridge shortcut
-                new Vector2(102.0f, 4.0f), // Past Monster Plant #2 guarding Dash Gap #2
+                new Vector2(12.5f, 3.0f), // first one is on flat ground so the player learns it safely
+                new Vector2(63.5f, 4.0f), // under the upper path
+                new Vector2(102.0f, 4.0f), // after plant 2, before dash gap 2
             };
             for (int i = 0; i < handTrapCoords.Length; i++)
             {
@@ -601,8 +595,8 @@ namespace Ember.Editor
 
             Vector2[] plantCoords =
             {
-                new Vector2(39.5f, 3.0f),  // Guards Cliff Island 2
-                new Vector2(96.5f, 4.0f),  // Guards Cliff Island 4
+                new Vector2(39.5f, 3.0f), // island 2
+                new Vector2(96.5f, 4.0f), // island 4
             };
             for (int i = 0; i < plantCoords.Length; i++)
             {
@@ -613,9 +607,9 @@ namespace Ember.Editor
 
             var flyDefs = new (float x, float y, float minX, float maxX)[]
             {
-                (24.0f, 5.2f, 19.0f, 29.0f),   // Swoops over Collapsing Bridge #1
-                (80.0f, 5.8f, 74.0f, 86.0f),   // Swoops over Collapsing Bridge #2
-                (130.5f, 5.9f, 124.0f, 136.0f),// Guards final Collapsing Bridge #3
+                (24.0f, 5.2f, 19.0f, 29.0f), // over bridge 1
+                (80.0f, 5.8f, 74.0f, 86.0f), // over bridge 2
+                (130.5f, 5.9f, 124.0f, 136.0f), // over bridge 3
             };
             for (int i = 0; i < flyDefs.Length; i++)
             {
@@ -628,13 +622,13 @@ namespace Ember.Editor
                 fai.maxX = fd.maxX;
             }
 
-            // Exit Portal at summit
+            // exit portal
             var exitGo = (GameObject)PrefabUtility.InstantiatePrefab(portalPrefab, entities);
             exitGo.name = "ExitPortal_Zone3";
             exitGo.transform.position = new Vector3(150.5f, 5f, 0.05f);
             zoneMgr.exitPortal = exitGo.GetComponent<ExitPortal>();
 
-            // ---- Guidance Hints ----
+            // ---- hints ----
             var hints = new (float x, string text)[]
             {
                 (6.2f,  "Zone III: The Broken Bridges  ·  Watch the ground for swirling Hand Traps — leap over or burn them with [F]!"),
@@ -660,10 +654,10 @@ namespace Ember.Editor
                 st.fallbackDuration = 6.5f;
             }
 
-            // ---- 3D landscape_forest__mountains.glb Panorama & Mist Below Bridges ----
+            // ---- mountains background + mist ----
             BuildZone3LandscapeWorld(landscapeMesh, envMats, skyPanorama, sprFogBand, unlitMat, camGo.transform);
 
-            // Drifting wind-swept mountain mist/snowflakes
+            // wind / snow particles
             var windGo = new GameObject("AlpineWindMotes");
             windGo.transform.SetParent(camGo.transform, false);
             windGo.transform.localPosition = new Vector3(0f, 0f, 20f);
@@ -695,10 +689,10 @@ namespace Ember.Editor
                     new Color(0.76f, 0.82f, 0.94f, 1f), new Vector3(1.15f, 1.05f, 1f));
             }
 
-            // Aligned landscape bbox: X in [-47.96, +47.96] (~96 u wide), Y in [0, 44.4], Z in [0, 72.7] (front edge strictly at Z=0!)
-            // Placed at Z = +9.5 so mountains rise dramatically across Z = +9.5..+82 behind the bridges, NEVER clipping the player!
+            // model bounds: X -48..48, Y 0..44, Z 0..73 (front edge at Z=0)
+            // put it at Z=9.5 so it's behind the level and never in front of the player
             float[] centersX = { 18f, 78f, 138f };
-            float[] scaleX = { 0.86f, -0.86f, 0.86f }; // Alternating mirror avoids visible tile seam across 156 u!
+            float[] scaleX = { 0.86f, -0.86f, 0.86f }; // mirror every other copy so the seam is less visible
             for (int i = 0; i < centersX.Length; i++)
             {
                 var go = new GameObject($"MountainForestChunk_{i}");
@@ -714,7 +708,7 @@ namespace Ember.Editor
                 mr.receiveShadows = false;
             }
 
-            // Soft low-lying fog ribbons drifting through the chasms below the broken bridges (SRS 4.4!)
+            // fog under the bridges
             if (fogBand != null && unlitMat != null)
             {
                 for (int i = 0; i < 6; i++)
@@ -729,7 +723,7 @@ namespace Ember.Editor
             }
         }
 
-        // ---------------- Zone 3 Prefab Builders ----------------
+        // ---------- prefabs ----------
 
         static GameObject BuildVenomOrbPrefab(
             Sprite venomSpr, Sprite softGlow, Sprite sparkSpr,
@@ -782,13 +776,13 @@ namespace Ember.Editor
             var go = new GameObject("GroundHandTrap");
             go.layer = EmberLayers.SafeLayer(EmberLayers.Enemy);
 
-            // Low ground trigger collider so Fireballs & Light Burst can hit the lurking/erupting Hand Trap cleanly!
+            // trigger near the ground so fireball and Light Burst can hit it
             var col = go.AddComponent<BoxCollider2D>();
             col.isTrigger = true;
             col.size = new Vector2(1.95f, 1.35f);
             col.offset = new Vector2(0f, 0.62f);
 
-            // Spinning swirling dark ground vortex ring resting directly on top of the floor!
+            // vortex ring on the ground
             var vortexGo = new GameObject("GroundVortex");
             vortexGo.transform.SetParent(go.transform, false);
             vortexGo.transform.localPosition = new Vector3(0f, 0.05f, -0.02f);
@@ -804,7 +798,7 @@ namespace Ember.Editor
             vMr.shadowCastingMode = ShadowCastingMode.Off;
             vMr.receiveShadows = false;
 
-            // Eerie pulsing trap warning glow right on the ground
+            // warning glow
             var glowLightGo = new GameObject("TrapGlowLight");
             glowLightGo.transform.SetParent(go.transform, false);
             glowLightGo.transform.localPosition = new Vector3(0f, 0.25f, 0f);
@@ -816,7 +810,7 @@ namespace Ember.Editor
             tLight.pointLightOuterRadius = 1.9f;
             ConfigureLightSortingLayers(tLight);
 
-            // 12 individual grasping skeletal arms bursting UP out of the ground (clipped cleanly below y=0!)
+            // 12 arms, the part under y=0 gets clipped
             var armsRoot = new GameObject("ArmsRoot");
             armsRoot.transform.SetParent(go.transform, false);
             armsRoot.transform.localScale = Vector3.one * 1.65f;
@@ -829,8 +823,8 @@ namespace Ember.Editor
             ai.vortexRoot = vortexGo.transform;
             ai.vortexRenderer = vMr;
             ai.trapGlowLight = tLight;
-            ai.handBuriedY = -1.22f; // Just pale black-clawed fingertips peeking menacingly out of the ground!
-            ai.handEruptY = 0.04f;   // Full 1.65 u eruption grabbing straight skyward!
+            ai.handBuriedY = -1.22f; // only the fingertips show
+            ai.handEruptY = 0.04f; // fully out
 
             var armList = new Transform[Mathf.Max(0, bones.Length - 1)];
             for (int i = 1; i < bones.Length; i++) armList[i - 1] = bones[i];
@@ -996,12 +990,12 @@ namespace Ember.Editor
 
             var cp = go.AddComponent<CollapsingPlatform>();
             cp.spriteRenderer = sr;
-            cp.warnDuration = 0.6f;  // Exact SRS 4.4 value
-            cp.respawnDelay = 3.0f;  // Exact SRS 4.4 value
+            cp.warnDuration = 0.6f;
+            cp.respawnDelay = 3.0f;
             return SavePrefab(go, "CollapsingBridge_Z3");
         }
 
-        // ---------------- EMBL Static Multi-Submesh Loader ----------------
+        // ---------- loading the mountains model (EMBL file) ----------
 
         static Mesh LoadOrBuildStaticEmbl(string binPath, string meshPath, string assetName, out int[] matIds)
         {
@@ -1072,7 +1066,7 @@ namespace Ember.Editor
             return AssetDatabase.LoadAssetAtPath<Mesh>(meshPath);
         }
 
-        // ---------------- Zone 3 Validation ----------------
+        // ---------- validation ----------
 
         public static string ValidateZone3()
         {

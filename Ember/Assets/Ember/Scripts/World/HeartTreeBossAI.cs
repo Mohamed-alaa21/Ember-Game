@@ -9,9 +9,7 @@ using Ember.UI;
 
 namespace Ember.World
 {
-    /// <summary>
-    /// Zone 4 Final Boss FSM states — integer values match HollowSovereign.controller's "State" parameter!
-    /// </summary>
+    // numbers must match the "State" int in HollowSovereign.controller
     public enum BossState
     {
         DormantKneel = 0,
@@ -24,13 +22,11 @@ namespace Ember.World
         Defeated = 7
     }
 
-    /// <summary>
-    /// The Hollow Sovereign — towering 3-phase final boss atop Zone 4 (The Heart Tree).
-    /// Driven by Unity's native Animator (HollowSovereign.controller, 11 keyframed .anim clips)
-    /// on the 17-bone 3D skinned Artorias rig with sweeping greatsword lunges, Abyssal DarkOrb barrages,
-    /// parabolic Leap Slam ground shockwaves, Phase II arena Hand Traps, Phase III Spectral Wolf summon,
-    /// and dynamic Heart Tree Ember assist drops so 0 static scene Embers never soft-locks the fight.
-    /// </summary>
+    // Zone 4 boss, 3 phases.
+    // Uses the Animator (HollowSovereign.controller). Attacks: charge with the sword, dark orbs,
+    // leap slam with shockwaves. Phase 2 adds hand traps, phase 3 summons a wolf.
+    // The heart tree drops embers during the fight because the arena has none,
+    // otherwise you could run out of Flame and get stuck.
     [RequireComponent(typeof(Collider2D))]
     public class HeartTreeBossAI : MonoBehaviour
     {
@@ -53,7 +49,7 @@ namespace Ember.World
         public StoryLine bossPhase3Line;
         public StoryLine bossDefeatLine;
 
-        [Header("Unity Animator & 3D Rig")]
+        [Header("Animator & Rig")]
         public Animator unityAnimator;
         public Transform yawRoot;
         public SkinnedMeshRenderer skinnedMesh;
@@ -61,7 +57,7 @@ namespace Ember.World
         public float facingLeftYaw = 64f;
         public float turnSpeed = 9f;
 
-        [Header("Arena Bounds & Triggers")]
+        [Header("Arena")]
         public float arenaFloorY = 32f;
         public float arenaMinX = 3.2f;
         public float arenaMaxX = 36.8f;
@@ -71,11 +67,11 @@ namespace Ember.World
         public GameObject[] arenaBarriers;
         public HeartTreeAltar heartTreeAltar;
 
-        [Header("Phase Hazards & Summons")]
+        [Header("Phase Hazards")]
         public Zone3EnemyAI[] arenaHandTraps;
         public HollowEnemyAI summonedWolf;
 
-        [Header("Anti-Softlock Heart Tree Ember Drops")]
+        [Header("Ember Drops")]
         public GameObject emberPickupPrefab;
         public Vector3[] emberDropPositions = new Vector3[]
         {
@@ -116,40 +112,40 @@ namespace Ember.World
         float prevWorldX;
         float smoothedSpeed;
 
-        // Pattern orchestration
+        // attack pattern
         float actionCooldown;
         float stateTimer;
         int attackCycleIndex;
         int hitsSinceStagger;
         bool hasReachedCheckpoint;
 
-        // Charge / Slash
+        // charge
         float chargeTargetX;
         float chargeTelegraphTimer;
         float attackAnimTimer;
         bool hasSlashedThisCharge;
         float slashArcAlpha;
 
-        // Orb Cast
+        // orb cast
         bool orbFiredThisCast;
         int orbBurstRemaining;
         float orbFollowTimer;
 
-        // Leap Slam
+        // leap slam
         Vector3 leapStartPos;
         Vector3 leapEndPos;
         float leapElapsed;
         bool slamImpactFired;
 
-        // Phase Roar
+        // phase roar
         int pendingPhase = 1;
         bool roarBurstDone;
 
-        // Assist Embers
+        // ember drops
         float assistTimer;
         readonly List<GameObject> spawnedAssistEmbers = new List<GameObject>();
 
-        // Shader & Defeat
+        // shader / defeat
         float hitFlash;
         float dispelProgress;
         Coroutine defeatRoutine;
@@ -273,7 +269,7 @@ namespace Ember.World
             if (IsFightActive)
                 TickHeartTreeEmberAssist();
 
-            // Smooth 3D turning toward player
+            // turn towards the player
             float targetYaw = facing >= 0f ? facingRightYaw : facingLeftYaw;
             currentYaw = Mathf.LerpAngle(currentYaw, targetYaw, 1f - Mathf.Exp(-turnSpeed * dt));
             if (yawRoot != null)
@@ -358,7 +354,7 @@ namespace Ember.World
             if (RespawnManager.Instance != null)
                 RespawnManager.Instance.SetCheckpoint(summitCheckpointPos, MinRetryFlame);
 
-            // Top player up slightly if they climbed up running on fumes (never below 4 Flame entering finale!)
+            // give the player at least 4 Flame at the start of the fight
             if (playerFlame != null && playerFlame.Current < 4)
                 playerFlame.Add(4 - playerFlame.Current);
 
@@ -378,7 +374,7 @@ namespace Ember.World
             if (bossIntroLine != null && SubtitleUI.Instance != null)
                 SubtitleUI.Instance.ShowLine(bossIntroLine);
 
-            // Shed one welcoming golden ember if player is under 6 Flame so ranged play feels great right away
+            // drop one ember right away if the player is low
             if (playerFlame != null && playerFlame.Current <= 5)
                 SpawnAssistEmber(0);
 
@@ -438,7 +434,7 @@ namespace Ember.World
             float absX = Mathf.Abs(dx);
             float spdMul = CurrentPhase == 3 ? 1.38f : (CurrentPhase == 2 ? 1.18f : 1.0f);
 
-            // Stride slowly toward comfortable mid-range pressure
+            // walk to mid range
             if (absX > 3.6f)
             {
                 float nx = Mathf.Clamp(transform.position.x + Mathf.Sign(dx) * WalkSpd * spdMul * dt, arenaMinX, arenaMaxX);
@@ -456,21 +452,21 @@ namespace Ember.World
             int step = attackCycleIndex++ % 4;
             if (CurrentPhase == 1)
             {
-                // Phase I: readable alternation between Sweeping Charge & single DarkOrb
+                // phase 1: charge and single orb, one after the other
                 if (distX <= 6.2f && step != 1) StartChargeSlash();
                 else StartOrbCast(burstCount: 1);
             }
             else if (CurrentPhase == 2)
             {
-                // Phase II: Charge -> Triple Fan Orb -> Leap Slam Shockwaves!
+                // phase 2: charge -> 3 orbs -> leap slam
                 if (step == 0) StartChargeSlash();
-                else if (step == 1) StartOrbCast(burstCount: 1); // shoots 3-orb fan in Phase II
+                else if (step == 1) StartOrbCast(burstCount: 1); // 3 orbs in phase 2
                 else if (step == 2) StartLeapSlam();
                 else StartChargeSlash();
             }
             else
             {
-                // Phase III: Relentless combo (Leap Slam -> Rapid Double Orb -> Fast Charge -> Leap Slam)
+                // phase 3: leap slam -> double orb -> fast charge -> leap slam
                 if (step == 0) StartLeapSlam();
                 else if (step == 1) StartOrbCast(burstCount: 2);
                 else if (step == 2) StartChargeSlash();
@@ -524,7 +520,7 @@ namespace Ember.World
                 CameraFollow2D.Shake(0.18f, 0.22f);
                 if (abyssSparks != null) abyssSparks.Emit(18);
 
-                // Generous, fair melee cleave arc hitbox right in front of the blade
+                // hitbox in front of the sword
                 if (player != null && !player.IsInvincible)
                 {
                     Vector2 d = player.transform.position - transform.position;
@@ -632,7 +628,7 @@ namespace Ember.World
             leapEndPos = new Vector3(aimX, arenaFloorY, transform.position.z);
             leapElapsed = 0f;
             slamImpactFired = false;
-            stateTimer = 0.42f; // brief recovery kneeling into impact
+            stateTimer = 0.42f; // short recovery after landing
             CurrentState = BossState.LeapSlam;
             AudioManager.Play(SfxId.Jump, 1.0f, 0.04f);
             if (dustParticles != null) dustParticles.Emit(20);
@@ -674,7 +670,7 @@ namespace Ember.World
             if (dustParticles != null) dustParticles.Emit(28);
             if (abyssSparks != null) abyssSparks.Emit(24);
 
-            // Launch dual low ground shockwaves (left & right) — jump over or purify with Light Burst [Q]!
+            // two shockwaves left and right, jump over them or use Light Burst
             DarkOrb prefab = shockwaveOrbPrefab != null ? shockwaveOrbPrefab : darkOrbPrefab;
             if (prefab != null)
             {
@@ -688,7 +684,7 @@ namespace Ember.World
                 }
             }
 
-            // Close slam impact check
+            // hit check at the landing spot
             if (player != null && !player.IsInvincible)
             {
                 Vector2 d = player.transform.position - transform.position;
@@ -716,7 +712,7 @@ namespace Ember.World
 
             if (playerFlame.Current <= AssistThreshold && assistTimer <= 0f && spawnedAssistEmbers.Count < MaxAssistEmbers)
             {
-                // Drop opposite side from the boss so grabbing it is tactical and rewarding!
+                // drop it on the other side from the boss
                 int slot = transform.position.x > (arenaMinX + arenaMaxX) * 0.5f ? 0 : 1;
                 SpawnAssistEmber(slot);
                 assistTimer = AssistCooldown;
@@ -731,7 +727,7 @@ namespace Ember.World
             if (spawnedAssistEmbers.Count >= MaxAssistEmbers) return;
 
             Vector3 pos = emberDropPositions[Mathf.Abs(slotIndex) % emberDropPositions.Length];
-            // Avoid stacking on top of an existing assist ember
+            // don't drop it on top of another one
             foreach (var existing in spawnedAssistEmbers)
             {
                 if (existing != null && Vector2.Distance(existing.transform.position, pos) < 1.2f)
@@ -774,7 +770,7 @@ namespace Ember.World
                 return;
             }
 
-            // Phase transitions override normal stagger
+            // phase change wins over stagger
             if (CurrentPhase < 2 && CurrentHits <= Phase2Threshold)
             {
                 EnterPhaseTransition(2);
@@ -786,7 +782,7 @@ namespace Ember.World
                 return;
             }
 
-            // Every Nth hit staggers the Boss & bursts +2 Flame back to the Spirit!
+            // every few hits the boss staggers and the player gets +2 Flame
             if (hitsSinceStagger >= HitsPerStagger && CurrentState != BossState.LeapSlam)
             {
                 hitsSinceStagger = 0;
@@ -798,7 +794,7 @@ namespace Ember.World
         {
             if (!IsFightActive) return;
             hitFlash = 0.7f;
-            // Interrupt charge windup or orb cast cleanly with a tactical Light Burst [Q]!
+            // Light Burst cancels the charge windup / orb cast
             if ((CurrentState == BossState.ChargeSlash && chargeTelegraphTimer > 0f) ||
                 (CurrentState == BossState.OrbCast && !orbFiredThisCast))
             {
@@ -847,7 +843,7 @@ namespace Ember.World
             if (bodyCol != null) bodyCol.enabled = false;
             if (humSource != null) humSource.Stop();
 
-            // Cleanly clear stray boss projectiles & silence phase summons
+            // remove leftover orbs and summons
             var strayOrbs = FindObjectsByType<DarkOrb>(FindObjectsSortMode.None);
             foreach (var o in strayOrbs) if (o != null) Destroy(o.gameObject);
             SetPhaseAddonsActive(handTraps: false, wolf: false);
@@ -856,7 +852,7 @@ namespace Ember.World
             if (ZoneManager.Instance != null)
                 ZoneManager.Instance.RegisterWardenFreed();
 
-            // Restore +4 Flame so the Spirit approaches the Heart Tree radiant and whole
+            // +4 Flame before walking to the heart tree
             if (playerFlame != null && !playerFlame.IsExtinguished)
                 playerFlame.Add(4);
 
@@ -882,7 +878,7 @@ namespace Ember.World
 
         IEnumerator DefeatRoutine()
         {
-            // Brief dignified kneeling moment before shattering into golden light
+            // kneel for a moment, then break apart
             yield return new WaitForSeconds(0.95f);
 
             float dur = 1.65f;
