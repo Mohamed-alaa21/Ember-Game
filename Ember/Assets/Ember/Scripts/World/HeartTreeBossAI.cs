@@ -9,9 +9,7 @@ using Ember.UI;
 
 namespace Ember.World
 {
-    /// <summary>
-    /// Zone 4 Final Boss FSM states — integer values match HollowSovereign.controller's "State" parameter!
-    /// </summary>
+    // numbers must match the "State" int in HollowSovereign.controller
     public enum BossState
     {
         DormantKneel = 0,
@@ -24,15 +22,13 @@ namespace Ember.World
         Defeated = 7
     }
 
-    /// <summary>
-    /// The Hollow Sovereign — towering 3-phase final boss atop Zone 4 (The Heart Tree).
-    /// Driven by Unity's native Animator (HollowSovereign.controller, 11 keyframed .anim clips)
-    /// on the 17-bone 3D skinned Artorias rig with sweeping greatsword lunges, Abyssal DarkOrb barrages,
-    /// parabolic Leap Slam ground shockwaves, Phase II arena Hand Traps, Phase III Spectral Wolf summon,
-    /// and dynamic Heart Tree Ember assist drops so 0 static scene Embers never soft-locks the fight.
-    /// </summary>
+    // Zone 4 boss, 3 phases.
+    // Uses the Animator (HollowSovereign.controller). Attacks: charge with the sword, dark orbs,
+    // leap slam with shockwaves. Phase 2 adds hand traps, phase 3 summons a wolf.
+    // The heart tree drops embers during the fight because the arena has none,
+    // otherwise you could run out of Flame and get stuck.
     [RequireComponent(typeof(Collider2D))]
-    public class HeartTreeBossAI : MonoBehaviour
+    public partial class HeartTreeBossAI : MonoBehaviour
     {
         static readonly int PropHitFlash = Shader.PropertyToID("_HitFlash");
         static readonly int PropStagger = Shader.PropertyToID("_StaggerAmount");
@@ -53,7 +49,7 @@ namespace Ember.World
         public StoryLine bossPhase3Line;
         public StoryLine bossDefeatLine;
 
-        [Header("Unity Animator & 3D Rig")]
+        [Header("Animator & Rig")]
         public Animator unityAnimator;
         public Transform yawRoot;
         public SkinnedMeshRenderer skinnedMesh;
@@ -61,7 +57,7 @@ namespace Ember.World
         public float facingLeftYaw = 64f;
         public float turnSpeed = 9f;
 
-        [Header("Arena Bounds & Triggers")]
+        [Header("Arena")]
         public float arenaFloorY = 32f;
         public float arenaMinX = 3.2f;
         public float arenaMaxX = 36.8f;
@@ -71,11 +67,11 @@ namespace Ember.World
         public GameObject[] arenaBarriers;
         public HeartTreeAltar heartTreeAltar;
 
-        [Header("Phase Hazards & Summons")]
+        [Header("Phase Hazards")]
         public Zone3EnemyAI[] arenaHandTraps;
         public HollowEnemyAI summonedWolf;
 
-        [Header("Anti-Softlock Heart Tree Ember Drops")]
+        [Header("Ember Drops")]
         public GameObject emberPickupPrefab;
         public Vector3[] emberDropPositions = new Vector3[]
         {
@@ -100,7 +96,7 @@ namespace Ember.World
 
         public BossState CurrentState { get; private set; } = BossState.DormantKneel;
         public int CurrentHits { get; private set; }
-        public int MaxHits => config != null ? config.maxHits : 10;
+        public int MaxHits => config.maxHits;
         public int CurrentPhase { get; private set; } = 1;
         public bool IsFightActive => CurrentState != BossState.DormantKneel && CurrentState != BossState.Defeated;
         public bool IsDefeated => CurrentState == BossState.Defeated;
@@ -116,69 +112,51 @@ namespace Ember.World
         float prevWorldX;
         float smoothedSpeed;
 
-        // Pattern orchestration
+        // attack pattern
         float actionCooldown;
         float stateTimer;
         int attackCycleIndex;
         int hitsSinceStagger;
         bool hasReachedCheckpoint;
 
-        // Charge / Slash
+        // charge
         float chargeTargetX;
         float chargeTelegraphTimer;
         float attackAnimTimer;
         bool hasSlashedThisCharge;
         float slashArcAlpha;
 
-        // Orb Cast
+        // orb cast
         bool orbFiredThisCast;
         int orbBurstRemaining;
         float orbFollowTimer;
 
-        // Leap Slam
+        // leap slam
         Vector3 leapStartPos;
         Vector3 leapEndPos;
         float leapElapsed;
         bool slamImpactFired;
 
-        // Phase Roar
+        // phase roar
         int pendingPhase = 1;
         bool roarBurstDone;
 
-        // Assist Embers
+        // ember drops
         float assistTimer;
         readonly List<GameObject> spawnedAssistEmbers = new List<GameObject>();
 
-        // Shader & Defeat
+        // shader / defeat
         float hitFlash;
         float dispelProgress;
         Coroutine defeatRoutine;
 
-        int Phase2Threshold => config != null ? config.phase2Threshold : 6;
-        int Phase3Threshold => config != null ? config.phase3Threshold : 3;
-        int HitsPerStagger => config != null ? Mathf.Max(2, config.hitsPerStagger) : 3;
-        float StaggerDur => config != null ? config.staggerDuration : 2.6f;
-        int StaggerBonus => config != null ? config.staggerFlameBonus : 2;
-        float WalkSpd => config != null ? config.walkSpeed : 2.6f;
-        float ChargeSpd => config != null ? config.chargeSpeed : 7.4f;
-        float ChargeTeleDur => config != null ? config.chargeTelegraphDuration : 0.44f;
-        float LeapHeight => config != null ? config.leapHeight : 6.2f;
-        float LeapDur => config != null ? config.leapDuration : 0.78f;
-        float OrbChargeDur => config != null ? config.orbChargeDuration : 0.62f;
-        float OrbSpd => config != null ? config.orbSpeed : 8.8f;
-        float ShockSpd => config != null ? config.shockwaveSpeed : 9.2f;
-        int OrbDmg => config != null ? config.orbFlameDamage : 2;
-        int ShockDmg => config != null ? config.shockwaveFlameDamage : 2;
-        int ContactCost => config != null ? config.contactFlameCost : 1;
-        float ContactFreeze => config != null ? config.contactFreezeDuration : 0.42f;
-        Vector2 Knockback => config != null ? config.knockbackVelocity : new Vector2(7.6f, 5.8f);
-        int MinRetryFlame => config != null ? config.minRetryFlame : 5;
-        int AssistThreshold => config != null ? config.lowFlameAssistThreshold : 2;
-        float AssistCooldown => config != null ? config.assistCooldown : 5.5f;
-        int MaxAssistEmbers => config != null ? config.maxAliveAssistEmbers : 2;
+        int HitsPerStagger => Mathf.Max(2, config.hitsPerStagger);
 
         void Awake()
         {
+            if (config == null)
+                Debug.LogError($"{name}: no config assigned", this);
+
             bodyCol = GetComponent<Collider2D>();
             mpb = new MaterialPropertyBlock();
             spawnPos = transform.position;
@@ -273,7 +251,7 @@ namespace Ember.World
             if (IsFightActive)
                 TickHeartTreeEmberAssist();
 
-            // Smooth 3D turning toward player
+            // turn towards the player
             float targetYaw = facing >= 0f ? facingRightYaw : facingLeftYaw;
             currentYaw = Mathf.LerpAngle(currentYaw, targetYaw, 1f - Mathf.Exp(-turnSpeed * dt));
             if (yawRoot != null)
@@ -356,9 +334,9 @@ namespace Ember.World
             hasReachedCheckpoint = true;
 
             if (RespawnManager.Instance != null)
-                RespawnManager.Instance.SetCheckpoint(summitCheckpointPos, MinRetryFlame);
+                RespawnManager.Instance.SetCheckpoint(summitCheckpointPos, config.minRetryFlame);
 
-            // Top player up slightly if they climbed up running on fumes (never below 4 Flame entering finale!)
+            // give the player at least 4 Flame at the start of the fight
             if (playerFlame != null && playerFlame.Current < 4)
                 playerFlame.Add(4 - playerFlame.Current);
 
@@ -370,15 +348,15 @@ namespace Ember.World
             actionCooldown = 0.75f;
             assistTimer = 2.0f;
 
-            string title = config != null ? config.bossTitle : "THE HOLLOW SOVEREIGN";
-            string sub = config != null ? config.bossSubtitle : "Last Warden of the Heart Tree";
+            string title = config.bossTitle;
+            string sub = config.bossSubtitle;
             if (EmberRuntimeUI.Instance != null)
                 EmberRuntimeUI.Instance.ShowBossHealthBar(title, sub, CurrentHits, MaxHits, CurrentPhase);
 
             if (bossIntroLine != null && SubtitleUI.Instance != null)
                 SubtitleUI.Instance.ShowLine(bossIntroLine);
 
-            // Shed one welcoming golden ember if player is under 6 Flame so ranged play feels great right away
+            // drop one ember right away if the player is low
             if (playerFlame != null && playerFlame.Current <= 5)
                 SpawnAssistEmber(0);
 
@@ -438,10 +416,10 @@ namespace Ember.World
             float absX = Mathf.Abs(dx);
             float spdMul = CurrentPhase == 3 ? 1.38f : (CurrentPhase == 2 ? 1.18f : 1.0f);
 
-            // Stride slowly toward comfortable mid-range pressure
+            // walk to mid range
             if (absX > 3.6f)
             {
-                float nx = Mathf.Clamp(transform.position.x + Mathf.Sign(dx) * WalkSpd * spdMul * dt, arenaMinX, arenaMaxX);
+                float nx = Mathf.Clamp(transform.position.x + Mathf.Sign(dx) * config.walkSpeed * spdMul * dt, arenaMinX, arenaMaxX);
                 transform.position = new Vector3(nx, arenaFloorY, transform.position.z);
             }
 
@@ -456,244 +434,25 @@ namespace Ember.World
             int step = attackCycleIndex++ % 4;
             if (CurrentPhase == 1)
             {
-                // Phase I: readable alternation between Sweeping Charge & single DarkOrb
+                // phase 1: charge and single orb, one after the other
                 if (distX <= 6.2f && step != 1) StartChargeSlash();
                 else StartOrbCast(burstCount: 1);
             }
             else if (CurrentPhase == 2)
             {
-                // Phase II: Charge -> Triple Fan Orb -> Leap Slam Shockwaves!
+                // phase 2: charge -> 3 orbs -> leap slam
                 if (step == 0) StartChargeSlash();
-                else if (step == 1) StartOrbCast(burstCount: 1); // shoots 3-orb fan in Phase II
+                else if (step == 1) StartOrbCast(burstCount: 1); // 3 orbs in phase 2
                 else if (step == 2) StartLeapSlam();
                 else StartChargeSlash();
             }
             else
             {
-                // Phase III: Relentless combo (Leap Slam -> Rapid Double Orb -> Fast Charge -> Leap Slam)
+                // phase 3: leap slam -> double orb -> fast charge -> leap slam
                 if (step == 0) StartLeapSlam();
                 else if (step == 1) StartOrbCast(burstCount: 2);
                 else if (step == 2) StartChargeSlash();
                 else StartLeapSlam();
-            }
-        }
-
-        void StartChargeSlash()
-        {
-            FacePlayer();
-            float target = player != null ? player.transform.position.x + facing * 1.85f : transform.position.x + facing * 6f;
-            chargeTargetX = Mathf.Clamp(target, arenaMinX + 0.5f, arenaMaxX - 0.5f);
-            chargeTelegraphTimer = CurrentPhase == 3 ? ChargeTeleDur * 0.78f : ChargeTeleDur;
-            stateTimer = 1.45f;
-            hasSlashedThisCharge = false;
-            attackAnimTimer = 0f;
-            CurrentState = BossState.ChargeSlash;
-            AudioManager.Play(SfxId.WardenCharge, 0.95f, 0.04f);
-            if (dustParticles != null) dustParticles.Emit(12);
-        }
-
-        void TickChargeSlash(float dt)
-        {
-            if (chargeTelegraphTimer > 0f)
-            {
-                chargeTelegraphTimer -= dt;
-                FacePlayer();
-                if (player != null)
-                    chargeTargetX = Mathf.Clamp(player.transform.position.x + facing * 1.85f, arenaMinX + 0.5f, arenaMaxX - 0.5f);
-                if (chargeTelegraphTimer <= 0f && dustParticles != null)
-                    dustParticles.Emit(16);
-                return;
-            }
-
-            stateTimer -= dt;
-            float spdMul = CurrentPhase == 3 ? 1.24f : (CurrentPhase == 2 ? 1.12f : 1f);
-            float nx = Mathf.MoveTowards(transform.position.x, chargeTargetX, ChargeSpd * spdMul * dt);
-            transform.position = new Vector3(nx, arenaFloorY, transform.position.z);
-
-            float distToTarget = Mathf.Abs(chargeTargetX - nx);
-            float distToPlayer = player != null ? Mathf.Abs(player.transform.position.x - nx) : 99f;
-
-            if (!hasSlashedThisCharge && (distToPlayer <= 3.1f || distToTarget <= 1.8f))
-            {
-                hasSlashedThisCharge = true;
-                attackAnimTimer = 0.34f;
-                slashArcAlpha = 1f;
-                if (unityAnimator != null && unityAnimator.isActiveAndEnabled)
-                    unityAnimator.SetTrigger(AnimAttack);
-                AudioManager.Play(SfxId.Dash, 0.95f, 0.06f);
-                CameraFollow2D.Shake(0.18f, 0.22f);
-                if (abyssSparks != null) abyssSparks.Emit(18);
-
-                // Generous, fair melee cleave arc hitbox right in front of the blade
-                if (player != null && !player.IsInvincible)
-                {
-                    Vector2 d = player.transform.position - transform.position;
-                    if (Mathf.Sign(d.x) == Mathf.Sign(facing) && Mathf.Abs(d.x) <= 3.45f && d.y >= -0.3f && d.y <= 2.35f)
-                        player.ApplyContactHit(transform.position, ContactCost, ContactFreeze, Knockback);
-                }
-            }
-
-            if ((distToTarget <= 0.08f || stateTimer <= 0f) && attackAnimTimer <= 0.04f)
-            {
-                CurrentState = BossState.Stalk;
-                actionCooldown = CurrentPhase == 3 ? 0.65f : (CurrentPhase == 2 ? 0.92f : 1.15f);
-            }
-        }
-
-        void StartOrbCast(int burstCount)
-        {
-            FacePlayer();
-            orbBurstRemaining = Mathf.Max(1, burstCount);
-            orbFiredThisCast = false;
-            stateTimer = CurrentPhase == 3 ? OrbChargeDur * 0.80f : OrbChargeDur;
-            orbFollowTimer = 0.36f;
-            CurrentState = BossState.OrbCast;
-            AudioManager.Play(SfxId.WardenCharge, 0.78f, 0.08f);
-            if (abyssSparks != null) abyssSparks.Emit(14);
-        }
-
-        void TickOrbCast(float dt)
-        {
-            if (!orbFiredThisCast)
-            {
-                FacePlayer();
-                stateTimer -= dt;
-                float u = Mathf.Clamp01(1f - stateTimer / Mathf.Max(0.1f, OrbChargeDur));
-                SetHandOrbVisual(u);
-
-                if (stateTimer <= 0f)
-                {
-                    orbFiredThisCast = true;
-                    SetHandOrbVisual(0f);
-                    FireBossOrbs();
-                }
-            }
-            else
-            {
-                orbFollowTimer -= dt;
-                if (orbFollowTimer <= 0f)
-                {
-                    orbBurstRemaining--;
-                    if (orbBurstRemaining > 0)
-                    {
-                        orbFiredThisCast = false;
-                        stateTimer = 0.42f;
-                        orbFollowTimer = 0.32f;
-                    }
-                    else
-                    {
-                        CurrentState = BossState.Stalk;
-                        actionCooldown = CurrentPhase == 3 ? 0.78f : (CurrentPhase == 2 ? 1.05f : 1.35f);
-                    }
-                }
-            }
-        }
-
-        void FireBossOrbs()
-        {
-            if (darkOrbPrefab == null) return;
-            Vector3 sp = orbSpawnPoint != null
-                ? orbSpawnPoint.position
-                : transform.position + new Vector3(facing * 1.45f, 2.25f, -0.55f);
-            sp.z = -0.55f;
-
-            float baseAng = 0f;
-            if (player != null)
-            {
-                Vector2 delta = ((Vector2)player.transform.position + new Vector2(0f, 0.35f)) - (Vector2)sp;
-                baseAng = Mathf.Atan2(delta.y, Mathf.Max(0.5f, Mathf.Abs(delta.x)));
-                baseAng = Mathf.Clamp(baseAng, -22f * Mathf.Deg2Rad, 18f * Mathf.Deg2Rad);
-            }
-
-            float[] offsetsDeg = CurrentPhase == 1
-                ? new[] { 0f }
-                : (CurrentPhase == 2 ? new[] { -14f, 0f, 15f } : new[] { -12f, 4f, 18f });
-
-            for (int i = 0; i < offsetsDeg.Length; i++)
-            {
-                float a = baseAng + offsetsDeg[i] * Mathf.Deg2Rad;
-                Vector2 dir = new Vector2(facing * Mathf.Cos(a), Mathf.Sin(a)).normalized;
-                var orb = Instantiate(darkOrbPrefab, sp, Quaternion.identity);
-                orb.gameObject.SetActive(true);
-                orb.Launch(dir, OrbSpd + (CurrentPhase == 3 ? 1.0f : 0f), 26f, 0.36f, OrbDmg, leaveOneFlameIfHealthy: true);
-            }
-
-            AudioManager.Play(SfxId.Fireball, 0.95f, 0.04f);
-            CameraFollow2D.Shake(0.16f, 0.18f);
-            if (abyssSparks != null) abyssSparks.Emit(22);
-        }
-
-        void StartLeapSlam()
-        {
-            FacePlayer();
-            leapStartPos = new Vector3(transform.position.x, arenaFloorY, transform.position.z);
-            float aimX = player != null ? player.transform.position.x : (arenaMinX + arenaMaxX) * 0.5f;
-            aimX = Mathf.Clamp(aimX, arenaMinX + 2.2f, arenaMaxX - 2.2f);
-            leapEndPos = new Vector3(aimX, arenaFloorY, transform.position.z);
-            leapElapsed = 0f;
-            slamImpactFired = false;
-            stateTimer = 0.42f; // brief recovery kneeling into impact
-            CurrentState = BossState.LeapSlam;
-            AudioManager.Play(SfxId.Jump, 1.0f, 0.04f);
-            if (dustParticles != null) dustParticles.Emit(20);
-        }
-
-        void TickLeapSlam(float dt)
-        {
-            if (!slamImpactFired)
-            {
-                leapElapsed += dt;
-                float dur = CurrentPhase == 3 ? LeapDur * 0.88f : LeapDur;
-                float u = Mathf.Clamp01(leapElapsed / Mathf.Max(0.2f, dur));
-                float x = Mathf.Lerp(leapStartPos.x, leapEndPos.x, u);
-                float arc = Mathf.Sin(u * Mathf.PI) * LeapHeight;
-                transform.position = new Vector3(x, arenaFloorY + arc, transform.position.z);
-
-                if (u >= 1f)
-                {
-                    slamImpactFired = true;
-                    transform.position = leapEndPos;
-                    SpawnGroundShockwaves();
-                }
-            }
-            else
-            {
-                stateTimer -= dt;
-                if (stateTimer <= 0f)
-                {
-                    CurrentState = BossState.Stalk;
-                    actionCooldown = CurrentPhase == 3 ? 0.72f : 1.08f;
-                }
-            }
-        }
-
-        void SpawnGroundShockwaves()
-        {
-            AudioManager.Play(SfxId.WardenDispel, 0.78f, 0.06f);
-            CameraFollow2D.Shake(0.36f, 0.38f);
-            if (dustParticles != null) dustParticles.Emit(28);
-            if (abyssSparks != null) abyssSparks.Emit(24);
-
-            // Launch dual low ground shockwaves (left & right) — jump over or purify with Light Burst [Q]!
-            DarkOrb prefab = shockwaveOrbPrefab != null ? shockwaveOrbPrefab : darkOrbPrefab;
-            if (prefab != null)
-            {
-                float y = arenaFloorY + 0.52f;
-                for (int s = -1; s <= 1; s += 2)
-                {
-                    Vector3 sp = new Vector3(transform.position.x + s * 1.35f, y, -0.55f);
-                    var wave = Instantiate(prefab, sp, Quaternion.identity);
-                    wave.gameObject.SetActive(true);
-                    wave.Launch(new Vector2(s, 0f), ShockSpd, 22f, 0.40f, ShockDmg, leaveOneFlameIfHealthy: true);
-                }
-            }
-
-            // Close slam impact check
-            if (player != null && !player.IsInvincible)
-            {
-                Vector2 d = player.transform.position - transform.position;
-                if (Mathf.Abs(d.x) <= 2.65f && d.y >= -0.3f && d.y <= 1.65f)
-                    player.ApplyContactHit(transform.position, ContactCost, ContactFreeze, Knockback);
             }
         }
 
@@ -714,12 +473,12 @@ namespace Ember.World
             for (int i = spawnedAssistEmbers.Count - 1; i >= 0; i--)
                 if (spawnedAssistEmbers[i] == null) spawnedAssistEmbers.RemoveAt(i);
 
-            if (playerFlame.Current <= AssistThreshold && assistTimer <= 0f && spawnedAssistEmbers.Count < MaxAssistEmbers)
+            if (playerFlame.Current <= config.lowFlameAssistThreshold && assistTimer <= 0f && spawnedAssistEmbers.Count < config.maxAliveAssistEmbers)
             {
-                // Drop opposite side from the boss so grabbing it is tactical and rewarding!
+                // drop it on the other side from the boss
                 int slot = transform.position.x > (arenaMinX + arenaMaxX) * 0.5f ? 0 : 1;
                 SpawnAssistEmber(slot);
-                assistTimer = AssistCooldown;
+                assistTimer = config.assistCooldown;
             }
         }
 
@@ -728,10 +487,10 @@ namespace Ember.World
             if (emberPickupPrefab == null || emberDropPositions == null || emberDropPositions.Length == 0) return;
             for (int i = spawnedAssistEmbers.Count - 1; i >= 0; i--)
                 if (spawnedAssistEmbers[i] == null) spawnedAssistEmbers.RemoveAt(i);
-            if (spawnedAssistEmbers.Count >= MaxAssistEmbers) return;
+            if (spawnedAssistEmbers.Count >= config.maxAliveAssistEmbers) return;
 
             Vector3 pos = emberDropPositions[Mathf.Abs(slotIndex) % emberDropPositions.Length];
-            // Avoid stacking on top of an existing assist ember
+            // don't drop it on top of another one
             foreach (var existing in spawnedAssistEmbers)
             {
                 if (existing != null && Vector2.Distance(existing.transform.position, pos) < 1.2f)
@@ -774,23 +533,23 @@ namespace Ember.World
                 return;
             }
 
-            // Phase transitions override normal stagger
-            if (CurrentPhase < 2 && CurrentHits <= Phase2Threshold)
+            // phase change wins over stagger
+            if (CurrentPhase < 2 && CurrentHits <= config.phase2Threshold)
             {
                 EnterPhaseTransition(2);
                 return;
             }
-            if (CurrentPhase < 3 && CurrentHits <= Phase3Threshold)
+            if (CurrentPhase < 3 && CurrentHits <= config.phase3Threshold)
             {
                 EnterPhaseTransition(3);
                 return;
             }
 
-            // Every Nth hit staggers the Boss & bursts +2 Flame back to the Spirit!
+            // every few hits the boss staggers and the player gets +2 Flame
             if (hitsSinceStagger >= HitsPerStagger && CurrentState != BossState.LeapSlam)
             {
                 hitsSinceStagger = 0;
-                EnterStagger(StaggerDur, grantBonusFlame: true);
+                EnterStagger(config.staggerDuration, grantBonusFlame: true);
             }
         }
 
@@ -798,7 +557,7 @@ namespace Ember.World
         {
             if (!IsFightActive) return;
             hitFlash = 0.7f;
-            // Interrupt charge windup or orb cast cleanly with a tactical Light Burst [Q]!
+            // Light Burst cancels the charge windup / orb cast
             if ((CurrentState == BossState.ChargeSlash && chargeTelegraphTimer > 0f) ||
                 (CurrentState == BossState.OrbCast && !orbFiredThisCast))
             {
@@ -829,9 +588,9 @@ namespace Ember.World
             stateTimer = dur;
             CurrentState = BossState.Stagger;
             if (shatterParticles != null) shatterParticles.Emit(18);
-            if (grantBonusFlame && playerFlame != null && !playerFlame.IsExtinguished && StaggerBonus > 0)
+            if (grantBonusFlame && playerFlame != null && !playerFlame.IsExtinguished && config.staggerFlameBonus > 0)
             {
-                if (playerFlame.Add(StaggerBonus))
+                if (playerFlame.Add(config.staggerFlameBonus))
                     AudioManager.Play(SfxId.Pickup, 0.92f, 0.06f);
             }
         }
@@ -847,7 +606,7 @@ namespace Ember.World
             if (bodyCol != null) bodyCol.enabled = false;
             if (humSource != null) humSource.Stop();
 
-            // Cleanly clear stray boss projectiles & silence phase summons
+            // remove leftover orbs and summons
             var strayOrbs = FindObjectsByType<DarkOrb>(FindObjectsSortMode.None);
             foreach (var o in strayOrbs) if (o != null) Destroy(o.gameObject);
             SetPhaseAddonsActive(handTraps: false, wolf: false);
@@ -856,7 +615,7 @@ namespace Ember.World
             if (ZoneManager.Instance != null)
                 ZoneManager.Instance.RegisterWardenFreed();
 
-            // Restore +4 Flame so the Spirit approaches the Heart Tree radiant and whole
+            // +4 Flame before walking to the heart tree
             if (playerFlame != null && !playerFlame.IsExtinguished)
                 playerFlame.Add(4);
 
@@ -882,7 +641,7 @@ namespace Ember.World
 
         IEnumerator DefeatRoutine()
         {
-            // Brief dignified kneeling moment before shattering into golden light
+            // kneel for a moment, then break apart
             yield return new WaitForSeconds(0.95f);
 
             float dur = 1.65f;
@@ -965,8 +724,8 @@ namespace Ember.World
             ApplyShaderParams(0f, 0f, 0f, 0f);
             PushAnimatorParams();
 
-            if (hasReachedCheckpoint && playerFlame != null && playerFlame.Current < MinRetryFlame)
-                playerFlame.SetImmediate(MinRetryFlame, notify: true);
+            if (hasReachedCheckpoint && playerFlame != null && playerFlame.Current < config.minRetryFlame)
+                playerFlame.SetImmediate(config.minRetryFlame, notify: true);
         }
 
         void ClearAssistEmbers()
@@ -1042,7 +801,7 @@ namespace Ember.World
 
             var pc = other.GetComponentInParent<PlayerController2D>();
             if (pc != null && !pc.IsInvincible)
-                pc.ApplyContactHit(transform.position, ContactCost, ContactFreeze, Knockback);
+                pc.ApplyContactHit(transform.position, config.contactFlameCost, config.contactFreezeDuration, config.knockbackVelocity);
         }
 
         void ApplyShaderParams(float flash, float stag, float charge, float dispel)

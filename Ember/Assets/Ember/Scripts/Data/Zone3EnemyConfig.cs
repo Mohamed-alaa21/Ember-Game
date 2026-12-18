@@ -4,14 +4,12 @@ namespace Ember.Data
 {
     public enum Zone3EnemyKind
     {
-        HandTrap,     // hand_monster.glb: lurking ground vortex trap that erupts 12 grasping hands upward!
-        MonsterPlant, // monster_plant.glb: rooted carnivorous plant (sway, melee chomp, venom spore spit)
-        VampireFly    // vampire_fly.glb: hovering & swooping winged aerial predator
+        HandTrap, // hides under the ground, hands come up
+        MonsterPlant, // stays in place, bites and spits
+        VampireFly // flies and swoops
     }
 
-    /// <summary>
-    /// Tuning ScriptableObject for Zone 3: The Broken Bridges enemies (SRS NFR-06).
-    /// </summary>
+    // Numbers for the Zone 3 enemies (one asset per enemy type).
     [CreateAssetMenu(fileName = "Zone3EnemyConfig", menuName = "Ember/Configs/Zone 3 Enemy Config")]
     public class Zone3EnemyConfig : ScriptableObject
     {
@@ -30,7 +28,7 @@ namespace Ember.Data
         public float cooldownDuration = 1.9f;
         public float swoopSpeed = 6.8f;
 
-        [Header("Ranged Spit (Monster Plant)")]
+        [Header("Spit (plant only)")]
         public bool canSpitVenom = false;
         public float spitRange = 9.6f;
         public float spitMinRange = 2.6f;
@@ -38,14 +36,14 @@ namespace Ember.Data
         public float spitCooldown = 3.1f;
         [Min(1)] public int spitFlameDamage = 2;
 
-        [Header("Reactions & Kill Reward")]
+        [Header("Reactions & Reward")]
         public float staggerDuration = 2.2f;
         public float suppressDuration = 3.2f;
         [Min(1)] public int hitsToDispel = 2;
         public float dispelDissolveDuration = 0.75f;
         [Min(0)] public int dispelFlameReward = 3;
 
-        [Header("Contact / Trap Grab Damage")]
+        [Header("Contact Damage")]
         public int contactFlameCost = 1;
         public float contactFreezeDuration = 0.45f;
         public Vector2 knockbackVelocity = new Vector2(6.4f, 5.4f);

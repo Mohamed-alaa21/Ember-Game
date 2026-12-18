@@ -8,13 +8,9 @@ using Ember.UI;
 
 namespace Ember.World
 {
-    /// <summary>
-    /// Final shrine atop Zone 4 (The Heart Tree, SRS FR-OBJ-05 & §4.6).
-    /// Locked until the Hollow Sovereign is defeated. Holding [E] beneath the single glowing
-    /// golden-emerald leaf returns the Spirit's remaining Flame, restores full color across
-    /// the entire world, unlocks every adaptive music stem + birdsong, plays the closing quote,
-    /// and completes the game.
-    /// </summary>
+    // The altar at the top of Zone 4. Locked until the boss is dead.
+    // Hold E under the glowing leaf -> the whole world gets its color back, all the music
+    // layers play, the last quote shows and the game ends.
     public class HeartTreeAltar : MonoBehaviour
     {
         [Header("Interaction")]
@@ -87,7 +83,7 @@ namespace Ember.World
             float dt = Time.deltaTime;
             float t = Time.time;
 
-            // Gentle floating breeze sway on the single colored leaf at the top of the Heart Tree!
+            // leaf sways a little
             if (goldenLeafRenderer != null)
             {
                 float lift = IsCompleted ? 0.55f : (IsUnlocked ? 0.18f : 0f);
@@ -187,7 +183,7 @@ namespace Ember.World
             AudioManager.Play(SfxId.PortalOpen, 1.0f, 0f);
             CameraFollow2D.Shake(0.28f, 0.7f);
 
-            // Spread full luminous color across the entire grieving forest (SRS FR-OBJ-05)
+            // give the color back to the whole forest
             if (ColorRestore.Instance != null)
             {
                 ColorRestore.Instance.AddRestoreCircle(transform.position + Vector3.up * 1.4f, 60f, 2.8f, subtleShimmer: true);

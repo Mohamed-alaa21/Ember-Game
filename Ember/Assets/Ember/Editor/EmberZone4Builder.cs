@@ -16,16 +16,13 @@ using Ember.World;
 
 namespace Ember.Editor
 {
-    /// <summary>
-    /// Companion partial builder for Zone 4: The Heart Tree — Final Vertical Ascent,
-    /// 3-Phase Boss Fight (The Hollow Sovereign), and True Ending (SRS §4.1, §4.5, §4.6, §5.3, FR-OBJ-05).
-    ///   - 40 u wide x 46 u tall vertical zig-zag ascent up the ancient colossal Heart Tree (y = 3 -> 32)
-    ///   - 1 Base Dead Spirit (-2 Flame), 0 static world Embers (SRS budget: 2 of 3 — PASS!)
-    ///   - 4 silent breathing kneeling Obsidian Wardens around the trunk roots (ObsidianWarden.controller)
-    ///   - Dynamic Heart Tree Ember assist drops during Boss phases / low Flame (prevents soft-lock!)
-    ///   - Towering 4.35x 17-bone Hollow Sovereign boss (HollowSovereign.controller, 11 .anim clips, 10 HP, 3 phases)
-    ///   - Heart Tree Altar & single glowing golden-emerald leaf unlocking full-map color restoration ending!
-    /// </summary>
+    // Builds Zone 4 (The Heart Tree): the climb, the boss fight and the ending.
+    //  - a vertical climb up the tree, 40 u wide, from y=3 to y=32
+    //  - 1 dead spirit at the bottom, no embers in the level (budget 2 of 3)
+    //  - 4 kneeling Wardens around the roots (just decoration)
+    //  - the tree drops embers during the boss fight when the player is low
+    //  - boss: Hollow Sovereign, 10 HP, 3 phases
+    //  - altar + the one colored leaf at the top = the ending
     public static partial class EmberProjectBuilder
     {
         const string Zone4ScenePath = SceneDir + "/Zone4_HeartTree.unity";
@@ -93,7 +90,7 @@ namespace Ember.Editor
             if (anims == null)
                 anims = EmberAnimatorBuilder.BuildAllControllers();
 
-            // 1) Import Zone 4 ancient bark tiles, Heart Tree Altar, Single Golden Leaf & Boss Shockwave sprites
+            // 1) bark tiles, altar, leaf and shockwave sprites
             var mid = new Vector2(0.5f, 0.5f);
             var bottomMid = new Vector2(0.5f, 0.0f);
             Sprite sprTop = ImportSprite(ArtTiles + "/z4_tile_top.png", 1.0f, mid, true);
@@ -122,7 +119,7 @@ namespace Ember.Editor
             var partSparkMat = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/Mat_ParticleSpark.mat");
             var partShardMat = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/Mat_ParticleGlassShard.mat");
 
-            // 2) Build custom royal obsidian + molten-gold Boss materials reusing the 17-bone Artorias skinned rig!
+            // 2) boss materials (reuses the Artorias rig)
             var enemyShader = Shader.Find("Ember/URP2D/HollowEnemy-Lit")
                 ?? throw new Exception("Missing shader Ember/URP2D/HollowEnemy-Lit");
             var bossMats = new Material[12];
@@ -158,7 +155,7 @@ namespace Ember.Editor
                 ModelsHollow + "/Knight_Artorias_Rig.asset",
                 "Knight_Artorias_Rig");
 
-            // 3) Create Zone 4 ScriptableObjects & exact SRS §4.6 StoryLines
+            // 3) configs and story lines
             var bossCfg = LoadOrCreate<HeartTreeBossConfig>(ConfigDir + "/HeartTreeBossConfig.asset", x =>
             {
                 x.bossTitle = "THE HOLLOW SOVEREIGN";
@@ -247,8 +244,8 @@ namespace Ember.Editor
                 x.nextSceneName = "";
                 x.isFinalZone = true;
                 x.requiredDeadSpirits = 1;
-                x.emberBudget = 0; // Exact SRS §4.1: 0 static world Embers -> 2 of 3 PASS!
-                x.activeWardenCount = 6; // Optional climb guardians + final boss vigil
+                x.emberBudget = 0; // no embers in this zone, 3 start - 2 for the spirit
+                x.activeWardenCount = 6; // climb enemies + boss
                 x.requiredAbilitySpends = 0;
                 x.dashUnlockedAtStart = true;
                 x.fireballUnlockedAtStart = true;
@@ -259,14 +256,14 @@ namespace Ember.Editor
                 x.spiritRestoreRadius = 26f;
                 x.musicCrossfadeSeconds = 1.8f;
                 x.openingNarration = z4Open;
-                x.exitNarration = null; // Ending quote plays at the Heart Tree Altar!
+                x.exitNarration = null; // the ending quote is played by the altar instead
                 x.deadSpiritMemories = new[] { z4Mem1 };
                 x.randomizeEmberSpawns = false;
                 x.randomizeWardenSpawns = false;
             });
             AssetDatabase.SaveAssets();
 
-            // 4) Build Zone 4 Prefabs: ShockwaveOrb, HollowSovereignBoss, HeartTreeAltar
+            // 4) prefabs: shockwave orb, boss, altar
             var shockPrefab = BuildBossShockwaveOrbPrefab(sprShock, sprSoftGlow, sprSpark, unlitMat, partGlowMat);
             var bossPrefab = BuildHollowSovereignBossPrefab(
                 bossRig, bossMats, bossCfg, anims.boss,
@@ -277,10 +274,10 @@ namespace Ember.Editor
             var altarPrefab = BuildHeartTreeAltarPrefab(sprAltar, sprLeaf, z4Ending, worldRestoreMat, unlitMat, partSparkMat, partGlowMat);
             AssetDatabase.SaveAssets();
 
-            // 5) Build Zone4_HeartTree.unity (52 u wide x 46 u tall spacious vertical climb!)
+            // 5) the scene
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // Re-load tile assets AFTER NewScene!
+            // load the tiles again after NewScene
             var tileTop = AssetDatabase.LoadAssetAtPath<Tile>(TileAssetDir + "/Z4_Tile_Top.asset");
             var tileFill = AssetDatabase.LoadAssetAtPath<Tile>(TileAssetDir + "/Z4_Tile_Fill.asset");
             var tileBranch = AssetDatabase.LoadAssetAtPath<Tile>(TileAssetDir + "/Z4_Tile_Branch.asset");
@@ -301,8 +298,7 @@ namespace Ember.Editor
             colRoot.transform.SetParent(gridGo.transform, false);
             colRoot.layer = EmberLayers.SafeLayer(EmberLayers.Ground);
 
-            // Separate one-way pass-through collider host so players can freely jump UP through
-            // every bark branch without ever bonking their head or snagging a ledge corner!
+            // separate object for the one-way colliders so you can jump up through the branches
             var oneWayRoot = new GameObject("OneWayLedgeColliders");
             oneWayRoot.transform.SetParent(gridGo.transform, false);
             oneWayRoot.layer = EmberLayers.SafeLayer(EmberLayers.Ground);
@@ -354,7 +350,7 @@ namespace Ember.Editor
                 boxes++;
             }
 
-            // Outer trunk boundary walls (x = -0.5 and x = 52.5 — spacious 52 u width!)
+            // outer walls at x=-0.5 and x=52.5
             foreach (float wx in new[] { -0.5f, 52.5f })
             {
                 var wb = colRoot.AddComponent<BoxCollider2D>();
@@ -363,39 +359,39 @@ namespace Ember.Editor
                 boxes++;
             }
 
-            // Base Clearing (y = 3, x = 0..51)
+            // bottom (y=3)
             PaintSolidBase(0, 51, 3);
 
-            // Sweep 1 (Right -> Left, y = 3 -> 9) — wide 13..16 u one-way branches, 2.0 u open horizontal gaps!
-            PaintBarkLedge(32, 35, 4);   // L0: easy +1.0 u starter root step onto L1!
-            PaintBarkLedge(36, 48, 5);   // L1 (13 u wide): dy=+1 from L0 / +2 from base
-            PaintBarkLedge(21, 33, 7);   // L2 (13 u wide): dy=+2, gap=2.0 u
-            PaintBarkLedge(3, 18, 9);    // L3 (16 u wide): dy=+2, gap=2.0 u (Obsidian Warden #1)
+            // going left, y 3 -> 9. gaps are 2 u, each ledge is 2 u higher
+            PaintBarkLedge(32, 35, 4); // L0 small step
+            PaintBarkLedge(36, 48, 5); // L1
+            PaintBarkLedge(21, 33, 7); // L2
+            PaintBarkLedge(3, 18, 9); // L3 (warden 1)
 
-            // Sweep 2 (Left -> Right, y = 9 -> 13)
-            PaintBarkLedge(21, 33, 11);  // L4 (13 u wide): dy=+2, gap=2.0 u (4 u above L2)
-            PaintBarkLedge(36, 49, 13);  // L5 (14 u wide): dy=+2, gap=2.0 u (8 u above L1, Ground Hand Trap)
+            // going right, y 9 -> 13
+            PaintBarkLedge(21, 33, 11); // L4
+            PaintBarkLedge(36, 49, 13); // L5 (hand trap)
 
-            // Sweep 3 (Right -> Left, y = 13 -> 17)
-            PaintBarkLedge(20, 33, 15);  // L6 (14 u wide): dy=+2, gap=2.0 u (4 u above L4)
-            PaintBarkLedge(3, 17, 17);   // L7 (15 u wide): dy=+2, gap=2.0 u (8 u above L3, Monster Plant)
+            // going left, y 13 -> 17
+            PaintBarkLedge(20, 33, 15); // L6
+            PaintBarkLedge(3, 17, 17); // L7 (plant)
 
-            // Sweep 4 (Left -> Right across wide collapsing branch, y = 17 -> 21)
-            PaintBarkLedge(20, 30, 19);  // L8 (11 u wide): dy=+2, gap=2.0 u -> CollapsingBranch_1 @ x=34.5, y=21
-            PaintBarkLedge(38, 49, 21);  // L9 (12 u wide): dy=0 from bridge (Vampire Fly #1 sweeps above)
+            // going right over the collapsing branch, y 17 -> 21
+            PaintBarkLedge(20, 30, 19); // L8, branch 1 is at 34.5
+            PaintBarkLedge(38, 49, 21); // L9 (fly 1)
 
-            // Sweep 5 (Right -> Left, y = 21 -> 25)
-            PaintBarkLedge(19, 35, 23);  // L10 (17 u wide): dy=+2, gap=2.0 u (Heavy Obsidian Warden #2)
-            PaintBarkLedge(3, 16, 25);   // L11 (14 u wide): dy=+2, gap=2.0 u -> CollapsingBranch_2 @ x=20.5, y=27
+            // going left, y 21 -> 25
+            PaintBarkLedge(19, 35, 23); // L10 (heavy warden)
+            PaintBarkLedge(3, 16, 25); // L11, branch 2 is at 20.5
 
-            // Sweep 6 (Left -> Grand Summit Entrance Balcony -> Boss Arena y = 32!)
-            PaintBarkLedge(24, 37, 27);  // L12 (14 u wide): dy=0 from bridge (Vampire Fly #2 sweeps above)
-            PaintBarkLedge(11, 21, 29);  // L13 (11 u wide): dy=+2, gap=2.0 u
-            PaintBarkLedge(1, 9, 30);    // L14 (9 u WIDE open terrace!): dy=+1, gap=1.0 u, open sky overhead!
-            PaintBarkLedge(7, 10, 31);   // L15 (4 u smooth one-way summit step): dy=+1 -> +1 onto Arena!
+            // last part up to the arena (y=32)
+            PaintBarkLedge(24, 37, 27); // L12 (fly 2)
+            PaintBarkLedge(11, 21, 29); // L13
+            PaintBarkLedge(1, 9, 30); // L14
+            PaintBarkLedge(7, 10, 31); // L15, last step onto the arena
 
-            // Grand Summit Crown Arena (x = 11..50 => [11, 51], 40 u wide epic boss stage!)
-            // Left suspended bridge (x = 11..22) is one-way pass-through so L13..L15 have ZERO low solid ceiling overhead!
+            // boss arena, x 11..51
+            // the left part is one-way so the ledges under it are not blocked
             PaintBarkLedge(11, 22, 32, thickness: 0.30f, useTopTile: true, oneWay: true);
             PaintBarkLedge(23, 50, 32, thickness: 0.85f, useTopTile: true, oneWay: false);
             for (int x = 23; x <= 50; x++)
@@ -403,9 +399,9 @@ namespace Ember.Editor
                 tilemap.SetTile(new Vector3Int(x, 30, 0), tileFill);
                 painted++;
             }
-            // Two wide elevated one-way aerial dodge ledges inside Boss Arena (dy = +2.0 u above y = 32!)
-            PaintBarkLedge(17, 22, 34);  // Left shockwave dodge perch (6 u wide!)
-            PaintBarkLedge(35, 40, 34);  // Right shockwave dodge perch (6 u wide!)
+            // two ledges in the arena to jump on when the shockwaves come
+            PaintBarkLedge(17, 22, 34); // left
+            PaintBarkLedge(35, 40, 34); // right
 
             tilemap.RefreshAllTiles();
             tilemap.CompressBounds();
@@ -428,7 +424,7 @@ namespace Ember.Editor
             zoneMgr.introDropHeight = 5.0f;
             zoneMgr.introDropDuration = 1.0f;
 
-            // ---- Player (Flame Princess 11-bone 3D rig with Unity Animator!) ----
+            // ---- Player ----
             Vector3 playerStart = new Vector3(6.0f, 3.58f, 0f);
             var playerGo = (GameObject)PrefabUtility.InstantiatePrefab(spiritPrefab);
             playerGo.name = "Spirit (Player)";
@@ -439,12 +435,12 @@ namespace Ember.Editor
             respawnMgr.playerFlame = playerGo.GetComponent<Flame>();
             respawnMgr.playerVisuals = playerGo.GetComponent<FlameVisuals>();
 
-            // ---- Camera & Global Lighting ----
+            // ---- Camera / lighting ----
             var camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
             var cam = camGo.AddComponent<Camera>();
             cam.orthographic = true;
-            cam.orthographicSize = 6.6f; // Wide airy sightlines showing upcoming climb branches clearly!
+            cam.orthographicSize = 6.6f; // zoomed out more so you see the next ledges
             cam.nearClipPlane = 0.1f;
             cam.farClipPlane = 190f;
             cam.clearFlags = CameraClearFlags.SolidColor;
@@ -466,13 +462,13 @@ namespace Ember.Editor
             ConfigureLightSortingLayers(globalLight);
             zoneMgr.globalLight = globalLight;
 
-            // ---- Monumental 3D Heart Tree Backdrop ----
+            // ---- tree background ----
             BuildZone4Backdrop(sprSkyPano, sprSkyGrad, sprFog, unlitMat, partSparkMat, partGlowMat);
 
             // ---- Entities ----
             var entities = new GameObject("Zone Entities").transform;
 
-            // 4 Silent Kneeling Wardens around the trunk roots (SRS §4.6 — animated gently via ObsidianWarden.controller!)
+            // 4 kneeling wardens at the roots
             var kneelDefs = new (float x, float scaleX, float z)[]
             {
                 (13.5f, -0.96f, 0.35f),
@@ -486,7 +482,7 @@ namespace Ember.Editor
                 var kw = UnityEngine.Object.Instantiate(wardenPrefab, entities);
                 kw.name = $"KneelingWarden_Vigil_{i + 1}";
                 kw.transform.position = new Vector3(kd.x, 3.0f, kd.z);
-                // Strip active combat components so kneeling vigil Wardens are peaceful environmental statues
+                // remove the AI parts, these are just statues
                 var wAi = kw.GetComponent<WardenAI>();
                 Transform visTf = wAi != null ? wAi.visualRoot : kw.transform.Find("Visual");
                 if (wAi != null) UnityEngine.Object.DestroyImmediate(wAi);
@@ -506,7 +502,7 @@ namespace Ember.Editor
                 }
             }
 
-            // 1 Base Dead Spirit (exact SRS §4.1 count = 1, 0 static Embers -> budget 2 of 3 PASS!)
+            // the only dead spirit in this zone
             var dsGo = (GameObject)PrefabUtility.InstantiatePrefab(deadSpiritPrefab, entities);
             dsGo.name = "DeadSpirit_BaseHeart";
             dsGo.transform.position = new Vector3(22.5f, 3.0f, 0f);
@@ -514,15 +510,15 @@ namespace Ember.Editor
             dsComp.memoryLine = z4Mem1;
             dsComp.unlocksFireball = false;
 
-            // 6 Ceremonial Ember Lanterns guiding the eye all the way up to the summit crown
+            // lanterns going up the tree
             Vector2[] lanternCoords =
             {
                 new Vector2(9.5f, 3.0f),
                 new Vector2(27.0f, 7.0f),
                 new Vector2(26.5f, 15.0f),
                 new Vector2(8.5f, 25.0f),
-                new Vector2(13.2f, 32.0f),  // Summit arena entrance beacon!
-                new Vector2(42.2f, 32.0f),  // Heart Tree altar beacon!
+                new Vector2(13.2f, 32.0f), // arena entrance
+                new Vector2(42.2f, 32.0f), // altar
             };
             for (int i = 0; i < lanternCoords.Length; i++)
             {
@@ -544,11 +540,11 @@ namespace Ember.Editor
                     if (!c2.isTrigger) c2.usedByEffector = true;
             }
 
-            // 2 Wide One-Way Collapsing Ancient Branch Bridges on the ascent (~4.6 u wide!)
+            // 2 collapsing branches
             Vector2[] collapseCoords =
             {
-                new Vector2(34.5f, 20.80f), // Links L8 [20..31] (y=19) -> L9 [38..50] (y=21)
-                new Vector2(20.5f, 26.80f), // Links L11 [3..17] (y=25) -> L12 [24..38] (y=27)
+                new Vector2(34.5f, 20.80f), // L8 -> L9
+                new Vector2(20.5f, 26.80f), // L11 -> L12
             };
             for (int i = 0; i < collapseCoords.Length; i++)
             {
@@ -559,13 +555,13 @@ namespace Ember.Editor
                 MakeInstanceOneWay(cg);
             }
 
-            // 2 Wide Optional Light-Burst [Q] Shortcut Rune Ledges (one-way pass-through!)
+            // 2 hidden ledges (Light Burst shows them), optional shortcuts
             if (hiddenPlatPrefab != null)
             {
                 Vector2[] hiddenCoords =
                 {
-                    new Vector2(42.0f, 22.80f), // Shortcut perch beside Heavy Warden on L10
-                    new Vector2(12.5f, 26.80f), // Shortcut bypassing CollapsingBranch_2 straight to L13!
+                    new Vector2(42.0f, 22.80f), // next to the heavy warden
+                    new Vector2(12.5f, 26.80f), // skips branch 2
                 };
                 for (int i = 0; i < hiddenCoords.Length; i++)
                 {
@@ -577,7 +573,7 @@ namespace Ember.Editor
                 }
             }
 
-            // ---- Optional Climb Guardians (killing any grants +3 / +4 Flame!) ----
+            // ---- enemies on the climb (optional, killing them gives Flame) ----
             var w1 = (GameObject)PrefabUtility.InstantiatePrefab(wardenPrefab, entities);
             w1.name = "ObsidianWarden_Climb1";
             w1.transform.position = new Vector3(11.0f, 9.0f, -0.25f);
@@ -588,7 +584,7 @@ namespace Ember.Editor
             w2.name = "ObsidianWarden_HeavyClimb2";
             w2.transform.position = new Vector3(27.5f, 23.0f, -0.25f);
             var w2Ai = w2.GetComponent<WardenAI>();
-            w2Ai.minX = 21.5f; w2Ai.maxX = 33.2f; w2Ai.isHeavyVariant = true; // 3-hit SRS FR-EN-06 heavy variant!
+            w2Ai.minX = 21.5f; w2Ai.maxX = 33.2f; w2Ai.isHeavyVariant = true; // heavy one, 3 hits
 
             var htClimb = (GameObject)PrefabUtility.InstantiatePrefab(handTrapPrefab, entities);
             htClimb.name = "GroundHandTrap_Climb";
@@ -610,8 +606,8 @@ namespace Ember.Editor
             var f2Ai = f2.GetComponent<Zone3EnemyAI>();
             f2Ai.minX = 14.0f; f2Ai.maxX = 38.0f;
 
-            // ---- Summit Crown Boss Arena Entities (40 u wide: x = 11..51!) ----
-            // Left & Right spectral boss barriers (inactive until Boss Fight begins!)
+            // ---- boss arena ----
+            // walls on both sides, turned on when the fight starts
             var barriers = new GameObject[2];
             float[] barrierXs = { 10.8f, 50.85f };
             for (int i = 0; i < 2; i++)
@@ -633,7 +629,7 @@ namespace Ember.Editor
                 barriers[i] = bg;
             }
 
-            // Phase II Arena Hand Traps (dormant until Hollow Sovereign hits Phase II!)
+            // hand traps for phase 2
             var arenaTraps = new Zone3EnemyAI[2];
             float[] trapXs = { 22.5f, 38.5f };
             for (int i = 0; i < 2; i++)
@@ -645,7 +641,7 @@ namespace Ember.Editor
                 tg.SetActive(false);
             }
 
-            // Phase III Summoned Great Grey Wolf (dormant until Hollow Sovereign hits Phase III!)
+            // wolf for phase 3
             var wolfGo = (GameObject)PrefabUtility.InstantiatePrefab(wolfPrefab, entities);
             wolfGo.name = "BossArena_SpectralWolf";
             wolfGo.transform.position = new Vector3(27.0f, 32.0f, -0.35f);
@@ -654,13 +650,13 @@ namespace Ember.Editor
             wolfAi.maxX = 47.5f;
             wolfGo.SetActive(false);
 
-            // Heart Tree Altar & Single Colored Leaf (unlocked after Boss defeat!)
+            // altar + leaf, unlocked after the boss
             var altarGo = (GameObject)PrefabUtility.InstantiatePrefab(altarPrefab, entities);
             altarGo.name = "HeartTreeAltar_Summit";
             altarGo.transform.position = new Vector3(45.8f, 32.0f, 0.08f);
             var altarComp = altarGo.GetComponent<HeartTreeAltar>();
 
-            // Final Boss: The Hollow Sovereign (kneeling quietly at center-right of crown until player arrives!)
+            // the boss, kneeling until the player gets there
             var bossGo = (GameObject)PrefabUtility.InstantiatePrefab(bossPrefab, entities);
             bossGo.name = "HollowSovereignBoss";
             bossGo.transform.position = new Vector3(32.5f, 32.0f, -0.42f);
@@ -682,7 +678,7 @@ namespace Ember.Editor
                 new Vector3(15.6f, 32.85f, -0.15f),
             };
 
-            // ---- Subtle Story / Mechanical Whisper Hints ----
+            // ---- hints ----
             var hintsRoot = new GameObject("Zone4 Hints").transform;
             var hintDefs = new (float x, float y, string text)[]
             {
@@ -720,7 +716,7 @@ namespace Ember.Editor
         {
             var bgRoot = new GameObject("HeartTree_3D_Backdrop").transform;
 
-            // Towering twilight aurora sky spanning the full 46 u vertical ascent
+            // sky behind the whole climb
             Sprite skySpr = skyPano != null ? skyPano : skyGrad;
             if (skySpr != null)
             {
@@ -736,7 +732,7 @@ namespace Ember.Editor
                 ssr.sortingOrder = -120;
             }
 
-            // Far distant snow-capped valley peaks below the trunk (from landscape_forest__mountains.glb!)
+            // mountains far away (same model as zone 3)
             var z3Mesh = AssetDatabase.LoadAssetAtPath<Mesh>(ModelsForestZ3 + "/ForestZone3_Landscape.asset");
             if (z3Mesh != null)
             {
@@ -757,7 +753,7 @@ namespace Ember.Editor
                 mr.receiveShadows = false;
             }
 
-            // Fiery lit ancient Heart Tree trunk & soaring canopy arches (reusing forest_lighting_wip.glb!)
+            // tree trunk and branches (forest_lighting_wip model)
             var z2Mesh = AssetDatabase.LoadAssetAtPath<Mesh>(ModelsForestZ2 + "/ForestZone2_Mesh.asset");
             var z2Base = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/Mat_ForestZone2_Base.mat");
             var z2Vfx = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/Mat_ForestZone2_VFX.mat");
@@ -767,7 +763,7 @@ namespace Ember.Editor
                     ? new[] { z2Base, z2Vfx }
                     : new[] { z2Base };
 
-                // Stack 3 monumental vertical trunk segments rising cleanly to the Summit Crown (y = 0 -> 40)
+                // 3 trunk pieces stacked from y=0 to 40
                 float[] tierYs = { 2.5f, 15.5f, 29.0f };
                 for (int i = 0; i < tierYs.Length; i++)
                 {
@@ -786,7 +782,7 @@ namespace Ember.Editor
                 }
             }
 
-            // Central colossal dark-bark spine silhouettes framing the climb so it reads unmistakably as one gigantic tree!
+            // dark trunk shapes on the sides so it looks like one big tree
             var treeObj = AssetDatabase.LoadAssetAtPath<GameObject>(ModelsForest + "/forest_trees.obj");
             var barkMat = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/Forest/Mat_Forest_Wood_tree_001.mat");
             var pineMat = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/Forest/Mat_Forest_Green_Elka.mat");
@@ -817,7 +813,7 @@ namespace Ember.Editor
                 }
             }
 
-            // Drifting twilight mist ribbons along the ascent tiers
+            // mist
             if (fogSprite != null)
             {
                 float[] fogYs = { 4.2f, 14.5f, 24.5f, 33.0f };
@@ -842,7 +838,7 @@ namespace Ember.Editor
                 }
             }
 
-            // Rising golden ash / memory spores ascending the entire trunk height
+            // gold particles going up
             if (partSparkMat != null)
             {
                 var spores = AddSimpleParticles(bgRoot.gameObject, "HeartTreeGoldenSpores", partSparkMat,
@@ -854,7 +850,7 @@ namespace Ember.Editor
                 sh.scale = new Vector3(50f, 36f, 2f);
             }
 
-            // Soft golden-emerald crown glow bathing the Summit Arena sky
+            // glow over the arena
             var crownLightGo = new GameObject("SummitCrownGlow");
             crownLightGo.transform.SetParent(bgRoot, false);
             crownLightGo.transform.position = new Vector3(45.8f, 36.2f, 0f);
@@ -867,7 +863,7 @@ namespace Ember.Editor
             ConfigureLightSortingLayers(cl);
         }
 
-        // ---------------- Zone 4 Prefab Builders ----------------
+        // ---------- prefabs ----------
 
         static GameObject BuildBossShockwaveOrbPrefab(
             Sprite shockSprite, Sprite softGlow, Sprite sparkSprite,
@@ -933,12 +929,12 @@ namespace Ember.Editor
 
             var yaw = new GameObject("YawRoot");
             yaw.transform.SetParent(go.transform, false);
-            yaw.transform.localScale = Vector3.one * 4.35f; // Monumental Final Boss towering over Flame Princess!
+            yaw.transform.localScale = Vector3.one * 4.35f; // boss is big
 
             var bones = InstantiateRigHierarchy(yaw.transform, rig, bossMats, out var smr, sortingOrder: 10);
             var anim = EmberAnimatorBuilder.BindAnimator(yaw, bossCtrl);
 
-            // Grounded contact shadow beneath the Sovereign's boots
+            // shadow
             if (softGlow != null)
             {
                 var shGo = new GameObject("BossShadow");
@@ -966,7 +962,7 @@ namespace Ember.Editor
             ai.shockwaveOrbPrefab = shockwavePrefab;
             ai.emberPickupPrefab = emberPrefab;
 
-            // Left forearm DarkOrb charging vortex
+            // orb charge effect on the left hand
             Transform armLFore = bones.Length > 8 ? bones[8] : yaw.transform;
             var handOrbGo = new GameObject("HandDarkOrbCharge");
             handOrbGo.transform.SetParent(armLFore, false);
@@ -989,7 +985,7 @@ namespace Ember.Editor
             ConfigureLightSortingLayers(hLight);
             ai.handOrbLight = hLight;
 
-            // Boss aura light (shifts violet -> crimson -> volcanic amber across Phases I/II/III!)
+            // boss light, color changes with the phase
             var auraLightGo = new GameObject("BossAuraLight");
             auraLightGo.transform.SetParent(go.transform, false);
             auraLightGo.transform.localPosition = new Vector3(0f, 2.2f, -0.2f);
@@ -1075,7 +1071,7 @@ namespace Ember.Editor
             sr.sortingLayerName = EmberLayers.SortInteractables;
             sr.sortingOrder = 2;
 
-            // SRS §4.6: The SINGLE colored golden-emerald leaf at the top of the Heart Tree (always vibrant unlit!)
+            // the colored leaf (unlit so it always looks bright)
             var leafGo = new GameObject("SingleGoldenLeaf");
             leafGo.transform.SetParent(go.transform, false);
             leafGo.transform.localPosition = new Vector3(0f, 4.15f, -0.25f);
@@ -1180,7 +1176,7 @@ namespace Ember.Editor
             Check("HeartTreeAltar & golden leaf present",
                 altar != null && altar.goldenLeafRenderer != null && altar.endingNarration != null);
 
-            // Verify all 8 Unity AnimatorControllers exist on disk!
+            // check all 8 animator controllers exist
             string[] expectedCtrls =
             {
                 "Assets/Ember/Animations/FlamePrincess/FlamePrincess.controller",
@@ -1197,7 +1193,7 @@ namespace Ember.Editor
                 if (AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(p) != null) foundCtrls++;
             Check("All 8 Unity AnimatorControllers built", foundCtrls == expectedCtrls.Length, $"{foundCtrls}/{expectedCtrls.Length}");
 
-            // Live curve-path binding audit: ensure every AnimationClip curve resolves to a real Transform on its prefab!
+            // check every animation curve points to a real bone on the prefab
             string[] animPrefabs =
             {
                 "Spirit", "ObsidianWarden", "AbyssKnight", "GreatGreyWolf",
