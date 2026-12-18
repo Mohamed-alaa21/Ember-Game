@@ -5,10 +5,7 @@ using Ember.Player;
 
 namespace Ember.World
 {
-    /// <summary>
-    /// Collectible Ember orb (+1 Flame). Stays in the world if the Spirit is already at 10 Flame
-    /// (SRS FR-FLM-03, 5.1).
-    /// </summary>
+    // Ember pickup, gives +1 Flame. If the player is already at max Flame it isn't consumed. (FR-FLM-03)
     [RequireComponent(typeof(Collider2D))]
     public class EmberPickup : MonoBehaviour
     {
@@ -47,7 +44,7 @@ namespace Ember.World
             var flame = other.GetComponentInParent<Flame>();
             if (flame == null) return;
 
-            // SRS FR-FLM-03: an Ember touched at 10 Flame stays in the world
+            // Add() returns false when flame is full, so leave the pickup where it is
             if (!flame.Add(flameValue)) return;
 
             collected = true;

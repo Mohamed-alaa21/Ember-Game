@@ -15,13 +15,11 @@ namespace Ember.World
         Dispelled
     }
 
-    /// <summary>
-    /// Obsidian Warden shadow hunter with 5-state FSM (SRS 2.3, 3.6, 4.6, 5.1) AND
-    /// realistic multi-part articulated animation: pumping walking/running legs with footstep dust,
-    /// breathing hunching torso, billowing tattered cloak, watchful hood with blazing aggro eye glint,
-    /// counter-swinging gauntlet arm, and pivoted rune-etched greatsword with overhead telegraph windup,
-    /// sweeping chase slash swings, crescent slash trail arc, and glass-shatter dispel.
-    /// </summary>
+    // Obsidian Warden (zone 1 enemy).
+    // State machine: patrol -> charge when the player gets close, backs away from Light Burst,
+    // staggers on fireball hits and gets dispelled after enough hits.
+    // The second half of the file is the procedural animation for the sprite rig (legs, torso,
+    // cloak, head, arm, sword). It's only used when there's no Animator controller assigned.
     [RequireComponent(typeof(Collider2D))]
     public class WardenAI : MonoBehaviour
     {
@@ -32,13 +30,13 @@ namespace Ember.World
 
         [Header("Data & Variant")]
         public WardenConfig config;
-        [Tooltip("SRS FR-EN-06: heavier Zone 4 variant takes 3 fireball hits to dispel.")]
+        [Tooltip("Zone 4 heavy version (3 hits instead of 2).")]
         public bool isHeavyVariant = false;
 
-        [Header("Patrol Range (SRS FR-EN-02)")]
+        [Header("Patrol Range")]
         public float minX;
         public float maxX;
-        [Tooltip("Source warden.png rig faces LEFT (-X) at scale.x = +1.")]
+        [Tooltip("The art faces left at scale.x = +1.")]
         public bool spriteFacesLeft = true;
 
         [Header("Unity Animator")]
@@ -53,7 +51,7 @@ namespace Ember.World
 
         bool UsingUnityAnimator => useUnityAnimator && unityAnimator != null && unityAnimator.runtimeAnimatorController != null;
 
-        [Header("Articulated Rig Parts (SRS 6.3 step 4)")]
+        [Header("Rig Parts")]
         public Transform visualRoot;
         public Transform torsoPivot;
         public Transform headPivot;
@@ -66,7 +64,7 @@ namespace Ember.World
         public SpriteRenderer eyeGlintRenderer;
         public SpriteRenderer slashArcRenderer;
 
-        [Header("Legacy Single-Sprite Fallback")]
+        [Header("Single Sprite Fallback")]
         public SpriteRenderer spriteRenderer;
 
         [Header("FX & Audio")]
@@ -82,7 +80,7 @@ namespace Ember.World
         PlayerController2D player;
         MaterialPropertyBlock mpb;
 
-        // Cached rest positions for articulated joints (in visualRoot local space, facing LEFT)
+        // rest poses of the parts (local to visualRoot, facing left)
         Vector3 torsoBase, headBase, cloakBase, armBase, swordBase, legFBase, legBBase;
         bool hasRig;
 
@@ -90,24 +88,24 @@ namespace Ember.World
         int patrolDir = 1;
         float facing = -1f;
 
-        // Charge & sword-slash state
+        // charge / slash
         float chargeTargetX;
         float chargeTelegraphTimer;
         float chargeElapsed;
         float chargeRecoveryTimer;
         float chargeCooldownTimer;
         bool hasSlashedThisCharge;
-        float slashAnimTimer;      // > 0 while sweeping cleave downward!
-        float slashCooldownTimer;  // allows follow-up cleave on long charges
+        float slashAnimTimer;      // > 0 during the slash
+        float slashCooldownTimer;  // so it can slash again on a long charge
         float slashArcAlpha;
 
-        // Smooth locomotion phase
+        // walk cycle
         float stridePhase;
         float lastStrideHalfStep;
         float smoothedSpeed;
         float prevWorldX;
 
-        // Smoothed bone angles/positions for weighty organic transitions
+        // smoothed values so the poses blend instead of snapping
         float curTorsoRot, curHeadRot, curCloakRot, curArmRot, curSwordRot, curLegFRot, curLegBRot;
         Vector3 curTorsoOff, curSwordOff, curLegFOff, curLegBOff;
 
@@ -182,7 +180,7 @@ namespace Ember.World
             {
                 humSource.clip = AudioManager.Instance.wardenHum;
                 humSource.loop = true;
-                humSource.spatialBlend = 1f; // SRS FR-AUD-05: positional hum
+                humSource.spatialBlend = 1f; // 3D sound
                 humSource.Play();
             }
             UpdateShaderParams(0f, 0f, 0f, 0f);
@@ -263,7 +261,7 @@ namespace Ember.World
                     break;
             }
 
-            // Compute actual horizontal travel speed for realistic foot-synced stride phase
+            // use the real speed for the stride so the feet don't slide
             float dx = transform.position.x - prevWorldX;
             prevWorldX = transform.position.x;
             float instSpeed = Mathf.Abs(dx) / dt;
@@ -287,7 +285,7 @@ namespace Ember.World
             transform.position = new Vector3(x, transform.position.y, transform.position.z);
             facing = patrolDir;
 
-            // SRS FR-EN-03: detect Spirit inside 3 u (when not dashing) -> wind up & charge at 2.5x patrol speed
+            // player in range and not dashing -> start charge (FR-EN-03)
             if (chargeCooldownTimer <= 0f && player != null && !player.ControlsLocked && !player.IsDashing)
             {
                 Vector2 diff = player.transform.position - transform.position;
@@ -311,7 +309,7 @@ namespace Ember.World
 
         void TickCharge(float dt)
         {
-            // Phase 1: Readable overhead sword telegraph coil!
+            // 1. wind-up
             if (chargeTelegraphTimer > 0f)
             {
                 chargeTelegraphTimer -= dt;
@@ -323,11 +321,11 @@ namespace Ember.World
                     chargeTargetX = Mathf.Clamp(player.transform.position.x + facing * ChargeOvershoot, minX - 1.2f, maxX + 1.2f);
                 }
                 if (chargeTelegraphTimer <= 0f && dustParticles != null)
-                    dustParticles.Emit(8); // push-off sprint burst!
+                    dustParticles.Emit(8);
                 return;
             }
 
-            // Phase 3: Brief weighty skid-stop recovery after finishing the lunge slash
+            // 3. short recovery after the charge
             if (chargeRecoveryTimer > 0f)
             {
                 chargeRecoveryTimer -= dt;
@@ -343,13 +341,13 @@ namespace Ember.World
                 return;
             }
 
-            // Phase 2: Full-speed sprint chase + sweeping sword cleave!
+            // 2. run at the player
             chargeElapsed += dt;
             float speed = PatrolSpeed * ChargeMult;
             float nextX = Mathf.MoveTowards(transform.position.x, chargeTargetX, speed * dt);
             transform.position = new Vector3(nextX, transform.position.y, transform.position.z);
 
-            // Trigger dramatic sword cleave when closing in on Flame Princess OR nearing target X!
+            // slash when close to the player or to the end of the charge
             float distToTarget = Mathf.Abs(chargeTargetX - nextX);
             float distToPlayer = player != null ? Mathf.Abs(player.transform.position.x - nextX) : 99f;
             if (slashCooldownTimer <= 0f && (distToPlayer <= 2.35f || (!hasSlashedThisCharge && distToTarget <= 1.75f)))
@@ -371,7 +369,7 @@ namespace Ember.World
             slashAnimTimer = SlashSwingDuration;
             slashCooldownTimer = 0.52f;
             slashArcAlpha = 1f;
-            AudioManager.Play(SfxId.Dash, 0.65f, 0.14f); // crisp metallic wind cleave whoosh
+            AudioManager.Play(SfxId.Dash, 0.65f, 0.14f); // reuse dash whoosh for now
             if (slashSparks != null) slashSparks.Emit(12);
             if (UsingUnityAnimator && unityAnimator.isActiveAndEnabled)
                 unityAnimator.SetTrigger(AnimSlash);
@@ -533,11 +531,8 @@ namespace Ember.World
                 pc.ApplyContactHit(transform.position, ContactCost, ContactFreeze, Knockback);
         }
 
-        /// <summary>
-        /// Drives all 7 articulated obsidian joints cleanly in facing-LEFT local space
-        /// (visualRoot.localScale.x mirrors to -1 when facing RIGHT!).
-        /// Unity 2D Z-rotation: +Z = CCW, -Z = CW.
-        /// </summary>
+        // Poses the 7 rig parts. Everything is in facing-left space, visualRoot gets
+        // scale.x = -1 when facing right. Note: +Z rotation is counter-clockwise.
         void AnimateArticulatedRig(float dt, float absDx)
         {
             float baseScale = isHeavyVariant ? 1.22f : 1f;
@@ -549,7 +544,7 @@ namespace Ember.World
             float phaseRate = isRunning ? 3.85f : 2.95f;
             stridePhase += absDx * phaseRate;
 
-            // Emit subtle ground footstep dust puffs on every running step crossing!
+            // dust on each footstep while running
             float halfStep = Mathf.Floor(stridePhase / Mathf.PI);
             if (halfStep != lastStrideHalfStep)
             {
@@ -565,7 +560,7 @@ namespace Ember.World
                 unityAnimator.SetBool(AnimTelegraph, chargeTelegraphTimer > 0f);
                 unityAnimator.SetBool(AnimIsAttacking, slashAnimTimer > 0f);
 
-                // Keep emissive eye glint & crescent slash arc active over the Unity Animator!
+                // eye glow and slash arc still need updating when the Animator is driving the pose
                 Color eCol = CurrentState == WardenState.Staggered
                     ? new Color(1f, 0.72f, 0.25f, 0.65f)
                     : (CurrentState == WardenState.Charging
@@ -592,7 +587,7 @@ namespace Ember.World
             float cosS = Mathf.Cos(stridePhase);
             float breath = Mathf.Sin(time * 2.5f);
 
-            // Target joint values (local space, facing LEFT)
+            // target values for this frame
             float tTorsoRot = 0f, tHeadRot = 0f, tCloakRot = 0f, tArmRot = 0f, tSwordRot = 0f;
             float tLegFRot = 0f, tLegBRot = 0f;
             Vector3 tTorsoOff = Vector3.zero;
@@ -616,12 +611,11 @@ namespace Ember.World
 
                     tTorsoRot = 5.5f * walkAmt + breath * 1.4f;
                     tTorsoOff = new Vector3(0f, Mathf.Abs(cosS) * 0.042f * walkAmt + breath * 0.014f, 0f);
-                    tHeadRot = -2.5f * walkAmt + Mathf.Sin(time * 1.35f) * 4.5f; // watchful slow scan
+                    tHeadRot = -2.5f * walkAmt + Mathf.Sin(time * 1.35f) * 4.5f; // slow look around
                     tArmRot = -sinS * 15f * walkAmt + breath * 2f;
-                    // Heavy greatsword carried low, dragging menacingly with subtle stride inertia
+                    // sword held low, swings a little with the steps
                     tSwordRot = 8f + Mathf.Sin(stridePhase - 0.55f) * 9f * walkAmt + breath * 1.8f;
                     tSwordOff = new Vector3(0.02f, -0.02f + Mathf.Abs(cosS) * 0.025f * walkAmt, 0f);
-                    // Cloak drifts gently in the forest breeze
                     tCloakRot = 7f * walkAmt + Mathf.Sin(time * 2.8f) * 6.5f + sinS * 4.5f * walkAmt;
                     eyeAlpha = 0.26f + 0.08f * Mathf.Sin(time * 3.1f);
                     blendSpeed = 12f;
@@ -633,15 +627,14 @@ namespace Ember.World
                     eyeCol = new Color(1.0f, 0.32f, 0.14f, 1f);
                     if (chargeTelegraphTimer > 0f)
                     {
-                        // COIL & OVERHEAD SWORD WINDUP (unmistakable dramatic predator tell!)
+                        // wind-up: sword goes up over the head so the player can see the attack coming
                         float u = 1f - Mathf.Clamp01(chargeTelegraphTimer / TelegraphDur);
                         float ease = u * u * (3f - 2f * u);
                         tTorsoRot = Mathf.Lerp(4f, -10f, ease);
                         tTorsoOff = new Vector3(0.07f * ease, -0.10f * ease, 0f);
-                        tHeadRot = 12f * ease; // eyes locked forward on Flame Princess
-                        tLegFRot = -26f * ease; // front boot planted forward
-                        tLegBRot = 24f * ease;  // back boot braced wide
-                        // Haul greatsword HIGH overhead behind shoulder!
+                        tHeadRot = 12f * ease;
+                        tLegFRot = -26f * ease;
+                        tLegBRot = 24f * ease;
                         tSwordRot = Mathf.Lerp(8f, -152f, ease);
                         tSwordOff = Vector3.Lerp(Vector3.zero, new Vector3(0.18f, 0.56f, 0f), ease);
                         tArmRot = Mathf.Lerp(0f, -118f, ease);
@@ -652,19 +645,18 @@ namespace Ember.World
                     }
                     else if (slashAnimTimer > 0f)
                     {
-                        // VICIOUS DOWNWARD-FORWARD SWORD CLEAVE MID-RUN!
+                        // slash
                         float su = 1f - Mathf.Clamp01(slashAnimTimer / SlashSwingDuration);
-                        // Fast snap whip curve through the strike zone
                         float whip = 1f - Mathf.Pow(1f - su, 3.2f);
                         tLegFRot = sinS * 48f;
                         tLegBRot = -sinS * 48f;
                         tLegFOff = new Vector3(0f, Mathf.Max(0f, -sinS) * 0.14f, 0f);
                         tLegBOff = new Vector3(0f, Mathf.Max(0f, sinS) * 0.14f, 0f);
 
-                        tTorsoRot = Mathf.Lerp(10f, 25f, whip); // throw entire body into the slash!
+                        tTorsoRot = Mathf.Lerp(10f, 25f, whip);
                         tTorsoOff = new Vector3(-0.10f * whip, -0.07f + Mathf.Abs(cosS) * 0.06f, 0f);
                         tHeadRot = -8f * whip;
-                        tSwordRot = Mathf.Lerp(-152f, 34f, whip); // sweeping 186-degree overhead cleave!
+                        tSwordRot = Mathf.Lerp(-152f, 34f, whip);
                         tSwordOff = new Vector3(
                             Mathf.Lerp(0.18f, -0.24f, whip) - Mathf.Sin(whip * Mathf.PI) * 0.22f,
                             Mathf.Lerp(0.56f, -0.08f, whip) + Mathf.Sin(whip * Mathf.PI) * 0.18f,
@@ -677,7 +669,7 @@ namespace Ember.World
                     }
                     else if (chargeRecoveryTimer > 0f)
                     {
-                        // SKID-STOP FOLLOW-THROUGH AFTER CLEAVE
+                        // recovery
                         float ru = 1f - Mathf.Clamp01(chargeRecoveryTimer / ChargeRecoveryDuration);
                         tTorsoRot = Mathf.Lerp(22f, 6f, ru);
                         tTorsoOff = new Vector3(Mathf.Lerp(-0.08f, 0f, ru), Mathf.Lerp(-0.08f, 0f, ru), 0f);
@@ -693,7 +685,7 @@ namespace Ember.World
                     }
                     else
                     {
-                        // FULL-SPEED AGGRESSIVE SPRINT CHASE (blade poised high & back to strike!)
+                        // running, sword raised
                         tLegFRot = sinS * 48f;
                         tLegBRot = -sinS * 48f;
                         tLegFOff = new Vector3(0f, Mathf.Max(0f, -sinS) * 0.145f, 0f);
@@ -701,12 +693,10 @@ namespace Ember.World
 
                         tTorsoRot = 18f + cosS * 3.5f;
                         tTorsoOff = new Vector3(-0.05f, -0.06f + Mathf.Abs(cosS) * 0.085f, 0f);
-                        tHeadRot = -9f - cosS * 2.5f; // head leveled fiercely forward toward target
-                        // Raise blade high & twitching ready to drop the cleave!
+                        tHeadRot = -9f - cosS * 2.5f;
                         tSwordRot = -136f + sinS * 14f;
                         tSwordOff = new Vector3(0.14f, 0.48f + Mathf.Abs(cosS) * 0.05f, 0f);
                         tArmRot = -96f - sinS * 16f;
-                        // Cloak streaming dramatically behind!
                         tCloakRot = 44f + Mathf.Sin(time * 24f) * 11f;
                         eyeAlpha = 1f;
                         eyeScale = 0.27f;
@@ -717,7 +707,7 @@ namespace Ember.World
 
                 case WardenState.BackingAway:
                 {
-                    // Defensive retreat shielded against Light Burst glare
+                    // backing away from the light
                     tLegFRot = -sinS * 28f;
                     tLegBRot = sinS * 28f;
                     tLegFOff = new Vector3(0f, Mathf.Max(0f, sinS) * 0.07f, 0f);
@@ -725,9 +715,9 @@ namespace Ember.World
 
                     tTorsoRot = -11f + Mathf.Sin(time * 10f) * 2.5f;
                     tTorsoOff = new Vector3(0.05f, Mathf.Abs(cosS) * 0.04f, 0f);
-                    tHeadRot = -14f; // shield eyes away from bright flash
+                    tHeadRot = -14f; // look away
                     tArmRot = -76f + Mathf.Sin(time * 12f) * 5f;
-                    tSwordRot = -56f + Mathf.Sin(time * 11f) * 6f; // sword held across chest defensively
+                    tSwordRot = -56f + Mathf.Sin(time * 11f) * 6f; // sword across chest
                     tSwordOff = new Vector3(-0.06f, 0.24f, 0f);
                     tCloakRot = 16f + Mathf.Sin(time * 14f) * 8f;
                     eyeAlpha = 0.12f;
@@ -737,7 +727,7 @@ namespace Ember.World
 
                 case WardenState.Staggered:
                 {
-                    // Buckled, trembling in pain with volcanic amber cracks pulsing through glass
+                    // stagger: hunched and shaking, cracks glow
                     float tremor = Mathf.Sin(time * 42f);
                     tLegFRot = -16f;
                     tLegBRot = 18f;
@@ -745,7 +735,7 @@ namespace Ember.World
                     tTorsoOff = new Vector3(tremor * 0.045f, -0.14f, 0f);
                     tHeadRot = 18f + tremor * 5f;
                     tArmRot = 16f + tremor * 6f;
-                    tSwordRot = 26f + tremor * 4f; // sword drops limp toward ground
+                    tSwordRot = 26f + tremor * 4f;
                     tSwordOff = new Vector3(-0.08f, -0.10f, 0f);
                     tCloakRot = 6f + tremor * 5f;
                     eyeCol = new Color(1f, 0.72f, 0.25f, 1f);
@@ -770,7 +760,7 @@ namespace Ember.World
             curLegFOff = Vector3.Lerp(curLegFOff, tLegFOff, k);
             curLegBOff = Vector3.Lerp(curLegBOff, tLegBOff, k);
 
-            // Apply to hierarchy (head, cloak, arm, sword move with torso offset so joints NEVER separate!)
+            // apply. head/cloak/arm/sword are offset with the torso so the parts stay attached
             torsoPivot.localPosition = torsoBase + curTorsoOff;
             torsoPivot.localRotation = Quaternion.Euler(0f, 0f, curTorsoRot);
             torsoPivot.localScale = new Vector3(1f, 1f + breath * 0.015f, 1f);

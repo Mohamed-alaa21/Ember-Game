@@ -4,11 +4,8 @@ using Ember.Core;
 
 namespace Ember.World
 {
-    /// <summary>
-    /// Zone exit portal arch leading down into the roots of Zone 2 (The Hollow).
-    /// Displays diegetic floating rune orbs showing awakened Dead Spirits vs required,
-    /// and unlocks only when all required Dead Spirits are awake (SRS FR-OBJ-03, 4.2).
-    /// </summary>
+    // Exit portal at the end of a zone. The rune orbs light up one per awakened Dead Spirit,
+    // and the portal only opens once all the required spirits are awake. (FR-OBJ-03)
     [RequireComponent(typeof(Collider2D))]
     public class ExitPortal : MonoBehaviour
     {

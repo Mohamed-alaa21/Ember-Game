@@ -17,12 +17,9 @@ using Ember.World;
 
 namespace Ember.Editor
 {
-    /// <summary>
-    /// One-click & batchmode project builder for Ember (Unity 6 Universal 2D + 3D GLB meshes).
-    /// World & ground: forest.glb (Assets/Ember/Models/Forest + tiles textured from forest.glb).
-    /// Playable character: flame_princess.glb (Assets/Ember/Models/FlamePrincess).
-    /// Enemy: obsidian_warden_shadow_hunter.glb render + tangent normal map + rim/fracture shader.
-    /// </summary>
+    // Builds the whole project from the menu (or from the command line with -executeMethod).
+    // This file has the shared stuff + Boot + Zone 1, the other zones are in their own partial files.
+    // Zone 1 uses forest.glb for the world, flame_princess.glb for the player and the warden sprites.
     public static partial class EmberProjectBuilder
     {
         const string Root = "Assets/Ember";
@@ -47,9 +44,8 @@ namespace Ember.Editor
 
         const float CameraZ = -24f;
 
-        // 136 columns x 20 rows (~126 u playable from P=4 to X=130).
-        // Legend: '#' solid ground (textured from forest.glb Floor), '-' floating bark/pine platform,
-        // 'P' start, 'E' Ember (10), 'S' Dead Spirit (3), 'T' Thorn Barrier, 'L' Ember Lantern, 'X' Exit Portal.
+        // zone 1 layout, 136 x 20.
+        // # ground, - platform, P start, E ember, S dead spirit, T thorns, L lantern, X exit
         static readonly string[] Zone1Map =
         {
             "#......................................................................................................................................#",
@@ -74,7 +70,7 @@ namespace Ember.Editor
             "################...###########.......#################################...######################...######################################",
         };
 
-        // Explicit Warden patrol definitions (both placed AFTER Dead Spirit 2 on wide flat ground — SRS 4.2)
+        // wardens go after the 2nd spirit where the ground is flat
         static readonly (int x, int y, float minX, float maxX)[] WardenDefs =
         {
             (89, 3, 84.5f, 93.2f),
@@ -110,7 +106,7 @@ namespace Ember.Editor
             EditorUtility.DisplayDialog("Ember Zone 1 Validation", report, "OK");
         }
 
-        /// <summary>Invoked via CLI: -executeMethod Ember.Editor.EmberProjectBuilder.BuildAllFromBatch</summary>
+        // command line: -executeMethod Ember.Editor.EmberProjectBuilder.BuildAllFromBatch
         public static void BuildAllFromBatch()
         {
             try
@@ -159,7 +155,7 @@ namespace Ember.Editor
             string z3Validation = BuildZone3Core(openWhenDone: false);
             string z4Validation = BuildZone4Core(anims, openWhenDone: false);
 
-            // Bind generated Unity AnimatorControllers onto all Zone 1-4 prefabs (including newly rebuilt Zone 2/3/4 prefabs!)
+            // hook up the animator controllers on all enemy prefabs (has to run after the zone builds)
             EmberAnimatorBuilder.AttachControllersToExistingPrefabs(anims);
 
             EditorBuildSettings.scenes = new[]
@@ -275,7 +271,7 @@ namespace Ember.Editor
             if (lPlayer >= 0 && lHaz >= 0) Physics2D.IgnoreLayerCollision(lPlayer, lHaz, false);
         }
 
-        // ---------------- Art & 3D Model Imports ----------------
+        // ---- imports ----
 
         class RigData
         {
@@ -311,13 +307,13 @@ namespace Ember.Editor
             var bot = new Vector2(0.5f, 0f);
             var mid = new Vector2(0.5f, 0.5f);
 
-            // Configure & load 3D forest.glb OBJs + lossless ZBrush vertex-colored flame_princess_highpole.glb mesh!
+            // forest meshes + player mesh
             b.forestFloorModel = ImportModelObj(ModelsForest + "/forest_floor.obj", calcNormals: false);
             b.forestTreesModel = ImportModelObj(ModelsForest + "/forest_trees.obj", calcNormals: false);
             b.forestUndergrowthModel = ImportModelObj(ModelsForest + "/forest_undergrowth.obj", calcNormals: false);
             b.flamePrincessRig = LoadOrBuildSkinnedFlameRig();
 
-            // Configure embedded textures extracted from forest.glb
+            // forest textures
             for (int i = 0; i < 7; i++)
             {
                 string tp = $"{ModelsForestTex}/forest_tex_{i}.png";
@@ -335,13 +331,13 @@ namespace Ember.Editor
                 b.forestTextures[i] = AssetDatabase.LoadAssetAtPath<Texture2D>(tp);
             }
 
-            // Sprites from obsidian_warden (7 articulated body parts + normal maps!) & forest renders
+            // warden parts (7 sprites + normal maps)
             b.rocks = ImportSprite(ArtZone1 + "/rocks.png", 2.2f, bot, true);
             b.thorns = ImportSprite(ArtZone1 + "/thorn_barrier.png", 3.3f, bot, true);
             b.portal = ImportSprite(ArtZone1 + "/exit_portal.png", 3.8f, bot, true);
             b.warden = ImportSprite(ArtZone1 + "/warden.png", 2.35f, bot, true);
 
-            const float wardenPpu = 476f / 2.35f; // exact shared PPU so all 7 parts align seamlessly
+            const float wardenPpu = 476f / 2.35f; // same PPU for every part or they don't line up
             b.wardenCloak    = ImportSpritePpu(ArtWardenParts + "/warden_cloak.png",     wardenPpu, new Vector2(0.1639f, 0.8958f), true);
             b.wardenLegBack  = ImportSpritePpu(ArtWardenParts + "/warden_leg_back.png",  wardenPpu, new Vector2(0.6173f, 0.8138f), true);
             b.wardenLegFront = ImportSpritePpu(ArtWardenParts + "/warden_leg_front.png", wardenPpu, new Vector2(0.4944f, 0.8138f), true);
@@ -351,7 +347,7 @@ namespace Ember.Editor
             b.wardenSword    = ImportSpritePpu(ArtWardenParts + "/warden_sword.png",     wardenPpu, new Vector2(0.8391f, 0.8702f), true);
             b.swordSlash     = ImportSprite(ArtFX + "/fx_sword_slash.png", 2.15f, new Vector2(0.66f, 0.5f), false);
 
-            // Keep original Spirit sprite sheet imported for optional NFR-09 swap
+            // old spirit sprite sheet, not used right now (NFR-09)
             b.spiritFrames = ImportSpriteSheet(ArtChars + "/spirit_sheet.png", 8, 128, 160, 128f, new Vector2(0.5f, 0.12f));
             b.deadDormant = ImportSprite(ArtChars + "/dead_spirit_dormant.png", 1.85f, bot, true);
             b.deadAwake = ImportSprite(ArtChars + "/dead_spirit_awake.png", 1.95f, bot, true);
@@ -367,7 +363,7 @@ namespace Ember.Editor
             b.fogBand = ImportSprite(ArtFX + "/fx_fog_band.png", 4.5f, mid, false);
             b.skyGrad = ImportSprite(ArtFX + "/sky_gradient.png", 22.0f, mid, false);
 
-            // Props (including ferns, bushes & spruce branches straight from forest.glb!)
+            // Props
             b.forestFern = ImportSprite(ArtProps + "/forest_fern.png", 0.92f, bot, true);
             b.forestBush = ImportSprite(ArtProps + "/forest_bush.png", 1.15f, bot, true);
             b.forestSpruce = ImportSprite(ArtProps + "/forest_spruce_branch.png", 1.10f, mid, true);
@@ -381,7 +377,7 @@ namespace Ember.Editor
             b.mushA = ImportSprite(ArtProps + "/prop_mushrooms_a.png", 0.62f, bot, true);
             b.mushB = ImportSprite(ArtProps + "/prop_mushrooms_b.png", 0.56f, bot, true);
 
-            // Seamless 64x64 tiles textured directly from forest.glb Floor + bark!
+            // 64x64 tiles
             b.tileTopMid = ImportTileSprite(ArtTiles + "/tile_top_mid.png");
             b.tileTopLeft = ImportTileSprite(ArtTiles + "/tile_top_left.png");
             b.tileTopRight = ImportTileSprite(ArtTiles + "/tile_top_right.png");
@@ -586,9 +582,8 @@ namespace Ember.Editor
             return AssetDatabase.LoadAssetAtPath<Sprite>(path);
         }
 
-        /// <summary>Builds a native smooth-skinned 11-bone Unity Mesh asset from
-        /// flame_princess_highpoly_rig.bytes preserving 100% of ZBrush positions, normals,
-        /// per-vertex COLOR_0 polypaint colors, and linear blend BoneWeights.</summary>
+        // Reads flame_princess_highpoly_rig.bytes (exported from the glb) and makes a skinned
+        // Mesh asset: positions, normals, vertex colors and bone weights, 11 bones.
         static RigData LoadOrBuildSkinnedFlameRig()
         {
             string binPath = ModelsFlame + "/flame_princess_highpoly_rig.bytes";
@@ -746,7 +741,7 @@ namespace Ember.Editor
 
             if (!titleIdleOnly)
             {
-                // Blazing palm cast flare & shockwave ring positioned directly in front of her extended hands!
+                // cast flash + ring in front of the hands
                 var flareGo = new GameObject("CastHandFlare");
                 flareGo.transform.SetParent(anim.torso, false);
                 flareGo.transform.localPosition = new Vector3(0f, 0.06f, -0.34f);
@@ -769,7 +764,7 @@ namespace Ember.Editor
                 ringSr.sortingOrder = 14;
                 anim.castRingRenderer = ringSr;
 
-                // Subtle golden ember sparks kicked up from her boots on run strides, jumps & landings!
+                // sparks from the feet when running / jumping / landing
                 var footPs = AddSimpleParticles(root, "FootstepSparks", mats.particleSpark, new Color(1f, 0.78f, 0.30f, 0.9f),
                     0f, 0.22f, 0.46f, 0.04f, 0.11f, 0.4f, 1.5f, EmberLayers.SortFX, 6, worldSpace: true, grav: -0.2f);
                 footPs.transform.localPosition = new Vector3(0f, 0.03f, 0f);
@@ -779,7 +774,7 @@ namespace Ember.Editor
             return root;
         }
 
-        // ---------------- Materials ----------------
+        // ---- materials ----
 
         class MaterialBundle
         {
@@ -808,7 +803,7 @@ namespace Ember.Editor
 
             var m = new MaterialBundle();
 
-            // 8 real forest.glb materials using Mesh-Lit-ColorRestore (grayscale -> lush green/brown circles!)
+            // forest materials, all use the ColorRestore shader so they start grey
             var forestSpecs = new (string key, int texIdx, Color baseCol, float cutoff, float sway, float minFloor)[]
             {
                 ("Floor",           0, new Color(0.96f, 0.98f, 0.90f, 1f), 0.00f, 0.00f, 0.28f),
@@ -842,7 +837,7 @@ namespace Ember.Editor
                 m.forestMats[sp.key] = mat;
             }
 
-            // High-poly ZBrush vertex-colored Flame Princess material (flame_princess_highpole.glb)
+            // player material (vertex colors)
             m.flameHighPolyMat = SaveMat("FlamePrincess/Mat_FP_HighPoly", shFlameChar, x =>
             {
                 x.SetColor("_BaseColor", Color.white);
@@ -912,8 +907,7 @@ namespace Ember.Editor
             return mat;
         }
 
-        /// <summary>Instantiates a converted multi-group OBJ, maps every MeshRenderer to its exact shader material,
-        /// and sets its URP 2D sorting layer & order.</summary>
+        // Spawns one of the converted OBJs, gives each renderer its material and sets the sorting layer.
         static GameObject InstantiateAssigned3D(GameObject modelAsset, Transform parent, string name,
             Dictionary<string, Material> matMap, string fallbackKey, string sortingLayer, int sortingOrder)
         {
@@ -945,7 +939,7 @@ namespace Ember.Editor
             if (string.IsNullOrEmpty(raw)) return null;
             string clean = raw.Replace(" ", "_").Replace(".", "_");
             if (map.TryGetValue(clean, out var exact)) return exact;
-            // Match longest key prefix/substring (so Hard_Shiny_Plastic_Black_1 beats Hard_Shiny_Plastic_Black)
+            // longest match wins (Hard_Shiny_Plastic_Black_1 vs Hard_Shiny_Plastic_Black)
             Material best = null;
             int bestLen = 0;
             foreach (var kv in map)
@@ -959,7 +953,7 @@ namespace Ember.Editor
             return best;
         }
 
-        // ---------------- Tile Assets ----------------
+        // ---- tiles ----
 
         class TileBundle
         {
@@ -981,7 +975,7 @@ namespace Ember.Editor
             MakeTile("Tile_PlatLeft", a.tilePlatLeft);
             MakeTile("Tile_PlatMid", a.tilePlatMid);
             MakeTile("Tile_PlatRight", a.tilePlatRight);
-            // Save to disk first so NewScene never unloads unsaved in-memory Tile instances in Unity 6!
+            // save them as assets first, NewScene throws away tiles that only exist in memory
             AssetDatabase.SaveAssets();
             return LoadTileBundle();
         }
@@ -1026,7 +1020,7 @@ namespace Ember.Editor
             return tile;
         }
 
-        // ---------------- ScriptableObject Configs (SRS 5.2) ----------------
+        // ---- config assets ----
 
         class ConfigBundle
         {
@@ -1132,7 +1126,7 @@ namespace Ember.Editor
                 x.requiredDeadSpirits = 3;
                 x.emberBudget = 10;
                 x.activeWardenCount = 2;
-                x.requiredAbilitySpends = 2; // 1 Dash + 1 Fireball -> 8 of 13 (SRS 4.1)
+                x.requiredAbilitySpends = 2; // dash + fireball
                 x.dashUnlockedAtStart = true;
                 x.fireballUnlockedAtStart = false;
                 x.lightBurstUnlockedAtStart = false;
@@ -1176,7 +1170,7 @@ namespace Ember.Editor
             return asset;
         }
 
-        // ---------------- Prefabs ----------------
+        // ---- prefabs ----
 
         class PrefabBundle
         {
@@ -1188,7 +1182,7 @@ namespace Ember.Editor
         {
             var p = new PrefabBundle();
 
-            // 1. Fireball prefab
+            // fireball
             {
                 var go = new GameObject("Fireball");
                 go.layer = EmberLayers.SafeLayer(EmberLayers.Projectile);
@@ -1217,7 +1211,7 @@ namespace Ember.Editor
                 p.fireball = SavePrefab(go, "Fireball");
             }
 
-            // 2. Player prefab — 3D flame_princess.glb character!
+            // player
             {
                 var go = new GameObject("Spirit (Player)");
                 go.tag = "Player";
@@ -1235,7 +1229,7 @@ namespace Ember.Editor
                 box.offset = Vector2.zero;
                 box.sharedMaterial = art.noFriction;
 
-                // Visual root anchored at the bottom of the collider (flame_princess_highpole.glb!)
+                // model sits at the bottom of the collider
                 var vis = new GameObject("Visual");
                 vis.transform.SetParent(go.transform, false);
                 vis.transform.localPosition = new Vector3(0f, -0.56f, -1.0f);
@@ -1249,7 +1243,7 @@ namespace Ember.Editor
                     yawRoot.transform, "FlamePrincess_Rig_3D", art.flamePrincessRig, art, mats,
                     titleIdleOnly: false, out var fpSmr, out var fpAnim);
 
-                // Soft warm emissive halo right behind Flame Princess
+                // glow behind the player
                 var glowGo = new GameObject("InnerHalo");
                 glowGo.transform.SetParent(go.transform, false);
                 glowGo.transform.localPosition = new Vector3(0f, 0.25f, -0.45f);
@@ -1260,7 +1254,7 @@ namespace Ember.Editor
                 gsr.sortingLayerName = EmberLayers.SortCharacters;
                 gsr.sortingOrder = 8;
 
-                // Main Flame Light2D: Flame x 0.5 u eased over 0.3 s (SRS FR-FLM-02)
+                // main light, radius = flame * 0.5 (FR-FLM-02)
                 var flGo = new GameObject("FlameLight2D");
                 flGo.transform.SetParent(go.transform, false);
                 flGo.transform.localPosition = new Vector3(0f, 0.35f, 0f);
@@ -1272,7 +1266,7 @@ namespace Ember.Editor
                 fl.pointLightOuterRadius = 1.5f;
                 ConfigureLightSortingLayers(fl);
 
-                // Tight core glow light (SRS NFR-04)
+                // small inner light
                 var clGo = new GameObject("CoreGlowLight2D");
                 clGo.transform.SetParent(go.transform, false);
                 clGo.transform.localPosition = new Vector3(0f, 0.35f, 0f);
@@ -1323,7 +1317,7 @@ namespace Ember.Editor
                 p.spirit = SavePrefab(go, "Spirit");
             }
 
-            // 3. Ember Pickup prefab
+            // ember pickup
             {
                 var go = new GameObject("EmberPickup");
                 go.layer = EmberLayers.SafeLayer(EmberLayers.Interactable);
@@ -1357,7 +1351,7 @@ namespace Ember.Editor
                 p.ember = SavePrefab(go, "EmberPickup");
             }
 
-            // 4. Dead Spirit checkpoint prefab
+            // dead spirit
             {
                 var go = new GameObject("DeadSpirit");
                 go.layer = EmberLayers.SafeLayer(EmberLayers.Interactable);
@@ -1414,7 +1408,7 @@ namespace Ember.Editor
                 p.deadSpirit = SavePrefab(go, "DeadSpirit");
             }
 
-            // 5. Obsidian Warden prefab — 7-part articulated animated rig + sword slash arc + dust/sparks!
+            // warden
             {
                 var go = new GameObject("ObsidianWarden");
                 go.layer = EmberLayers.SafeLayer(EmberLayers.Enemy);
@@ -1444,7 +1438,7 @@ namespace Ember.Editor
                     return psr;
                 }
 
-                // Back-to-front articulated layer order (all normalized around root (182, 476), facing LEFT at scale.x=+1)
+                // parts back to front. pivots are relative to (182, 476) in the source image, facing left
                 var srCloak = MakeWardenPart("Cloak",    art.wardenCloak,    new Vector2( 0.2172f, 1.6983f), 2, out var tfCloak);
                 var srLegB  = MakeWardenPart("LegBack",  art.wardenLegBack,  new Vector2(-0.0296f, 0.5826f), 3, out var tfLegB);
                 var srLegF  = MakeWardenPart("LegFront", art.wardenLegFront, new Vector2( 0.1481f, 0.5826f), 4, out var tfLegF);
@@ -1453,7 +1447,7 @@ namespace Ember.Editor
                 var srSword = MakeWardenPart("Sword",    art.wardenSword,    new Vector2(-0.1777f, 1.0121f), 8, out var tfSword);
                 var srArm   = MakeWardenPart("Arm",      art.wardenArm,      new Vector2( 0.1284f, 1.5897f), 9, out var tfArm);
 
-                // Haunting crimson-amber eye glint tucked inside the dark hood recess (tracks head nods!)
+                // eye glow, child of the head
                 var eyeGo = new GameObject("EyeGlint");
                 eyeGo.transform.SetParent(tfHead, false);
                 eyeGo.transform.localPosition = new Vector3(-0.158f, 0.207f, -0.02f);
@@ -1464,7 +1458,7 @@ namespace Ember.Editor
                 eyeSr.sortingLayerName = EmberLayers.SortCharacters;
                 eyeSr.sortingOrder = 7;
 
-                // Incandescent crescent sword-slash trail arc flashed during charging cleaves!
+                // slash arc
                 var slashGo = new GameObject("SlashArc");
                 slashGo.transform.SetParent(vis.transform, false);
                 slashGo.transform.localPosition = new Vector3(-0.56f, 1.18f, -0.06f);
@@ -1488,17 +1482,17 @@ namespace Ember.Editor
                     0f, 0.45f, 1.0f, 0.14f, 0.30f, 1.8f, 5.2f, EmberLayers.SortFX, 12, worldSpace: true, grav: 1.4f);
                 shatter.transform.localPosition = new Vector3(0f, 1.15f, -0.35f);
 
-                // Footstep dust/ash puffs when sprinting & skidding
+                // dust
                 var dust = AddSimpleParticles(go, "FootstepDust", mats.particleGlow, new Color(0.55f, 0.60f, 0.68f, 0.52f),
                     0f, 0.28f, 0.58f, 0.14f, 0.32f, 0.5f, 1.6f, EmberLayers.SortFX, 4, worldSpace: true, grav: -0.22f);
                 dust.transform.localPosition = new Vector3(0f, 0.08f, -0.25f);
 
-                // Fiery metallic sparks on overhead windup & sword cleave
+                // sparks
                 var sparks = AddSimpleParticles(vis, "SlashSparks", mats.particleSpark, new Color(1f, 0.56f, 0.24f, 0.95f),
                     0f, 0.18f, 0.42f, 0.07f, 0.16f, 1.8f, 4.8f, EmberLayers.SortFX, 14, worldSpace: true, grav: 0.6f);
                 sparks.transform.localPosition = new Vector3(-0.62f, 1.18f, -0.1f);
 
-                // SRS FR-AUD-05: 3D spatial positional hum calibrated for CameraZ = -24
+                // hum sound, 3D (distances set for camera at z=-24)
                 var hum = go.AddComponent<AudioSource>();
                 hum.playOnAwake = false;
                 hum.loop = true;
@@ -1530,7 +1524,7 @@ namespace Ember.Editor
                 p.warden = SavePrefab(go, "ObsidianWarden");
             }
 
-            // 6. Thorn Barrier prefab
+            // thorns
             {
                 var go = new GameObject("ThornBarrier");
                 go.layer = EmberLayers.SafeLayer(EmberLayers.Interactable);
@@ -1557,7 +1551,7 @@ namespace Ember.Editor
                 p.thorns = SavePrefab(go, "ThornBarrier");
             }
 
-            // 7. Ember Lantern prefab
+            // lantern
             {
                 var go = new GameObject("EmberLantern");
                 go.layer = EmberLayers.SafeLayer(EmberLayers.Interactable);
@@ -1600,7 +1594,7 @@ namespace Ember.Editor
                 p.lantern = SavePrefab(go, "EmberLantern");
             }
 
-            // 8. Exit Portal prefab
+            // exit portal
             {
                 var go = new GameObject("ExitPortal");
                 go.layer = EmberLayers.SafeLayer(EmberLayers.Interactable);
@@ -1662,7 +1656,7 @@ namespace Ember.Editor
                 p.exitPortal = SavePrefab(go, "ExitPortal");
             }
 
-            // 9. Ready-to-use Zone 2 / Zone 3 platform prefabs
+            // platform prefabs for zone 2/3
             {
                 var hp = new GameObject("HiddenPlatform");
                 hp.layer = EmberLayers.SafeLayer(EmberLayers.Ground);
@@ -1754,7 +1748,7 @@ namespace Ember.Editor
             }
         }
 
-        // ---------------- Boot Scene (Live 3D forest.glb + flame_princess.glb Title Diorama) ----------------
+        // ---- boot / title scene ----
 
         static void BuildBootScene(ArtBundle art, MaterialBundle mats, EmberAnimatorBuilder.AnimatorBundle anims = null)
         {
@@ -1779,11 +1773,11 @@ namespace Ember.Editor
             camGo.AddComponent<AudioListener>();
             camGo.transform.position = new Vector3(0f, 2.0f, CameraZ);
 
-            // Twilight sky gradient behind the 3D forest
+            // sky
             MakeProp(null, "SkyBackdrop", art.skyGrad, mats.unlitSprite, new Vector3(0f, 2.0f, 65f),
                 EmberLayers.SortBgFar, -100, Color.white, new Vector3(16f, 1.0f, 1f));
 
-            // Real 3D forest.glb ground + spruce/pine/fern world behind title menu!
+            // forest behind the menu
             var dioRoot = new GameObject("ForestDiorama_3D").transform;
             var flr = InstantiateAssigned3D(art.forestFloorModel, dioRoot, "ForestFloor", mats.forestMats, "Floor", EmberLayers.SortBgMid, -20);
             flr.transform.position = new Vector3(0f, -2.35f, 14f);
@@ -1793,7 +1787,7 @@ namespace Ember.Editor
             tr.transform.position = new Vector3(0f, -2.35f, 20.5f);
             tr.transform.localScale = new Vector3(2.4f, 4.0f, 2.0f);
 
-            // Ground ledge textured from forest.glb Floor
+            // ground
             for (int x = -14; x <= 14; x++)
             {
                 MakeProp(null, $"Floor_{x}", art.tileTopMid, mats.worldRestore, new Vector3(x, -2.5f, 0f), EmberLayers.SortGround, 0, Color.white, Vector3.one);
@@ -1806,7 +1800,7 @@ namespace Ember.Editor
             MakeProp(null, "BushR", art.forestBush, mats.foliageRestore, new Vector3(3.1f, -2.02f, -0.2f), EmberLayers.SortInteractables, 4, Color.white, Vector3.one * 1.1f);
             MakeProp(null, "FernR", art.forestFern, mats.foliageRestore, new Vector3(5.6f, -2.02f, -0.2f), EmberLayers.SortInteractables, 4, Color.white, new Vector3(-1.2f, 1.2f, 1f));
 
-            // Glowing animated 11-bone high-poly Flame Princess centerpiece (Boot title diorama)!
+            // player model in the middle of the title screen
             var hero = BuildRiggedFlamePrincess(
                 null, "TitleFlamePrincess_3D", art.flamePrincessRig, art, mats,
                 titleIdleOnly: true, out _, out _);
@@ -1847,15 +1841,15 @@ namespace Ember.Editor
             EditorSceneManager.SaveScene(scene, BootScenePath);
         }
 
-        // ---------------- Zone 1: The Gray Edge (SRS 4.2 + 3D forest.glb + flame_princess.glb) ----------------
+        // ---- zone 1 ----
 
         static void BuildZone1Scene(ArtBundle art, MaterialBundle mats, TileBundle tiles, ConfigBundle cfg, PrefabBundle prefabs)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            // Reload saved persistent Tile assets AFTER NewScene so Unity 6 keeps valid asset references
+            // reload tiles after NewScene (see CreateTileAssets)
             tiles = LoadTileBundle();
 
-            // ---- Playable Ground Tilemap (textured straight from forest.glb Floor + bark!) ----
+            // ---- tilemap ----
             var gridGo = new GameObject("Grid", typeof(Grid));
             var levelGo = new GameObject("GroundTilemap");
             levelGo.layer = EmberLayers.SafeLayer(EmberLayers.Ground);
@@ -1867,8 +1861,8 @@ namespace Ember.Editor
             tmRenderer.sortingLayerName = EmberLayers.SortGround;
             tmRenderer.sortingOrder = 0;
 
-            // Merged static BoxCollider2D spans per contiguous horizontal tile run:
-            // guaranteed Frame-0 collision in Unity 6 with zero internal tile seam snagging!
+            // one BoxCollider2D per horizontal run of tiles instead of TilemapCollider2D.
+            // the player was getting stuck on the seams between tiles
             var colRoot = new GameObject("GroundColliders");
             colRoot.layer = EmberLayers.SafeLayer(EmberLayers.Ground);
             colRoot.transform.SetParent(gridGo.transform, false);
@@ -1901,7 +1895,7 @@ namespace Ember.Editor
                     bc.sharedMaterial = art.noFriction;
                     if (runKind == '-')
                     {
-                        // Slimmer organic floating platform collider aligned with top moss surface
+                        // platforms get a thinner collider at the top
                         bc.size = new Vector2(len, 0.62f);
                         bc.offset = new Vector2(runStart + len * 0.5f, y + 1f - 0.31f);
                     }
@@ -1950,7 +1944,7 @@ namespace Ember.Editor
                         tilemap.SetTile(new Vector3Int(x, y, 0), chosen);
                         paintedCount++;
 
-                        // Extend solid forest earth deep underground (y = -4..-1) under non-gap floor columns
+                        // fill down to y=-4 under the ground (not under gaps)
                         if (y == 0)
                         {
                             for (int dy = -1; dy >= -4; dy--)
@@ -2001,17 +1995,17 @@ namespace Ember.Editor
             zoneMgr.emberPrefab = prefabs.ember;
             zoneMgr.wardenPrefab = prefabs.warden;
 
-            // ---- Player (3D flame_princess.glb!) ----
+            // ---- Player ----
             var playerGo = (GameObject)PrefabUtility.InstantiatePrefab(prefabs.spirit);
             playerGo.name = "Spirit (Player)";
             playerGo.transform.position = playerStart;
             var pc = playerGo.GetComponent<PlayerController2D>();
-            pc.killY = -2.5f; // gap fall triggers clearly below the y=3 playable surface
+            pc.killY = -2.5f; // ground is at y=3
             respawnMgr.playerController = pc;
             respawnMgr.playerFlame = playerGo.GetComponent<Flame>();
             respawnMgr.playerVisuals = playerGo.GetComponent<FlameVisuals>();
 
-            // ---- Camera & Global Lighting ----
+            // ---- Camera / lighting ----
             var camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
             var cam = camGo.AddComponent<Camera>();
@@ -2029,7 +2023,7 @@ namespace Ember.Editor
             follow.target = playerGo.transform;
             follow.cameraZ = CameraZ;
             follow.offset = new Vector2(0f, 2.4f);
-            // Ground top sits at y=3, so yMin=0.8 frames 2.2 u of pine-needle ground across the lower fifth!
+            // ground at y=3, yMin 0.8 keeps some ground visible at the bottom
             follow.bounds = new Rect(cb.xMin, 0.8f, cb.size.x, 18.5f);
 
             var globalLight = new GameObject("Global Light 2D").AddComponent<Light2D>();
@@ -2088,7 +2082,7 @@ namespace Ember.Editor
                 }
             }
 
-            // Two Obsidian Wardens on flat ground after Dead Spirit 2 (SRS 4.2)
+            // wardens
             for (int i = 0; i < WardenDefs.Length; i++)
             {
                 var wd = WardenDefs[i];
@@ -2100,7 +2094,7 @@ namespace Ember.Editor
                 ai.maxX = wd.maxX;
             }
 
-            // Extra lightable abandoned forest lanterns along the path (SRS 4.6 + FR-FIRE-08)
+            // extra lanterns
             foreach (var (lx, ly) in new[] { (6, 3), (39, 3), (68, 6), (81, 4), (116, 3) })
             {
                 var go = (GameObject)PrefabUtility.InstantiatePrefab(prefabs.lantern, entities);
@@ -2108,7 +2102,7 @@ namespace Ember.Editor
                 go.transform.position = new Vector3(lx + 0.5f, ly, 0.05f);
             }
 
-            // ---- Tutorial Hints ----
+            // ---- hints ----
             var hintsRoot = new GameObject("Tutorial Hints").transform;
             foreach (var h in TutorialHints)
             {
@@ -2124,13 +2118,13 @@ namespace Ember.Editor
                 st.fallbackDuration = 6.2f;
             }
 
-            // ---- 3D forest.glb World & Rolling Ground! ----
+            // ---- background ----
             Build3DForestWorld(art, mats, camGo.transform);
 
-            // ---- Environmental Storytelling & forest.glb Ferns/Bushes along playable path ----
+            // ---- props ----
             DecorateZone1Environment(art, mats, exposedGroundTops);
 
-            // ---- Ambient Floating Forest Dust / Ash Motes ----
+            // ---- dust ----
             var dustGo = new GameObject("AmbientForestDust");
             dustGo.transform.SetParent(camGo.transform, false);
             dustGo.transform.localPosition = new Vector3(0f, 0f, 22f);
@@ -2143,25 +2137,24 @@ namespace Ember.Editor
             EditorSceneManager.SaveScene(scene, Zone1ScenePath);
         }
 
-        /// <summary>Builds the continuous 3D pine, spruce, fern, bush, and undulating forest-floor world
-        /// directly from forest.glb tiled across the full 136 u Zone 1 path.</summary>
+        // 3D forest background for zone 1, forest.glb repeated along the level.
         static void Build3DForestWorld(ArtBundle art, MaterialBundle mats, Transform camTransform)
         {
             var worldRoot = new GameObject("ForestWorld_3D (forest.glb)").transform;
 
-            // Camera-locked moody twilight sky gradient strictly behind all 3D geometry
+            // sky, follows the camera
             MakeProp(camTransform, "SkyGradient", art.skyGrad, mats.unlitSprite,
                 new Vector3(0f, 0f, 105f), EmberLayers.SortBgFar, -100, Color.white, new Vector3(18f, 1.0f, 1f));
 
-            // 4 large tiled 3D forest.glb chunks covering x = -12 .. +158, Z = +3.5 .. +42
-            // Raw forest.glb spans ~16.2 u wide/deep and ~2.74 u tall -> scale (2.85, 4.45, 2.35) => ~46 u wide x 12.2 u tall x 38 u deep!
+            // 4 copies of the forest covering x -12..158
+            // original is ~16 x 2.7 x 16, scaled up to ~46 x 12 x 38
             float[] chunkCentersX = { 10f, 52f, 94f, 136f };
-            float[] chunkYaws = { 0f, 90f, 180f, 270f }; // rotate each chunk so every clearing feels unique & organic!
+            float[] chunkYaws = { 0f, 90f, 180f, 270f }; // rotated so the repeats aren't obvious
             for (int i = 0; i < chunkCentersX.Length; i++)
             {
                 var chunk = new GameObject($"ForestChunk_{i}").transform;
                 chunk.SetParent(worldRoot, false);
-                // Keep Z >= 29.5 so 90/270-degree rotated chunks (half-extent ~25.5 u) never clip in front of the player at Z=-1!
+                // z >= 29.5 or the rotated ones poke out in front of the player
                 chunk.position = new Vector3(chunkCentersX[i], 2.82f, 29.5f);
                 chunk.rotation = Quaternion.Euler(0f, chunkYaws[i], 0f);
 
@@ -2176,7 +2169,7 @@ namespace Ember.Editor
                 trees.transform.localScale = new Vector3(2.90f, 4.55f, 2.40f);
             }
 
-            // Secondary deeper ridge of forest.glb trees for lush horizon canopy density
+            // second row further back
             for (int i = 0; i < 3; i++)
             {
                 var farChunk = InstantiateAssigned3D(
@@ -2187,8 +2180,7 @@ namespace Ember.Editor
                 farChunk.transform.localScale = new Vector3(3.4f, 5.4f, 2.6f);
             }
 
-            // Near playable-edge 3D forest_floor.obj rolling grass strips right behind solid ground (skipping below gap bottom!)
-            // Placed at y = 2.75, Z = +5.2 so gaps stay dark, readable, and visually grounded in the forest terrain
+            // grass strips just behind the ground (none behind the gaps)
             for (int i = 0; i < 6; i++)
             {
                 var bank = InstantiateAssigned3D(
@@ -2199,7 +2191,7 @@ namespace Ember.Editor
                 bank.transform.localScale = new Vector3(1.65f, 1.35f, 0.72f);
             }
 
-            // Subtle drifting twilight mist bands weaving between the 3D pine trees & across the foreground
+            // fog
             var mistRoot = new GameObject("ForestMist").transform;
             mistRoot.SetParent(worldRoot, false);
             for (int i = 0; i < 8; i++)
@@ -2222,7 +2214,7 @@ namespace Ember.Editor
         {
             var props = new GameObject("Environment Props").transform;
 
-            // Standing rocks framing major landmarks
+            // rocks
             foreach (var (rx, ry, sc) in new[] { (11, 3, 0.85f), (25, 3, 0.72f), (41, 3, 0.98f), (55, 3, 0.8f), (78, 5, 0.8f), (94, 3, 0.8f), (120, 3, 0.88f), (132, 3, 1.18f) })
             {
                 MakeProp(props, $"Rock_{rx}", art.rocks, mats.worldRestore,
@@ -2230,20 +2222,20 @@ namespace Ember.Editor
                     new Color(0.88f, 0.90f, 0.94f, 1f), new Vector3(sc, sc, 1f));
             }
 
-            // Gnarled roots framing root jump mound & exit descent
+            // roots
             MakeProp(props, "RootMound_Tutorial", art.rootArch, mats.worldRestore,
                 new Vector3(22.5f, 3.0f, 0.2f), EmberLayers.SortInteractables, 0, Color.white, new Vector3(1.15f, 0.92f, 1f));
             MakeProp(props, "RootArch_Exit", art.rootArch, mats.worldRestore,
                 new Vector3(128.5f, 2.95f, 0.35f), EmberLayers.SortBgNear, 6, Color.white, new Vector3(1.45f, 1.35f, 1f));
 
-            // Path of old footprints leading right toward the roots (SRS 4.6)
+            // footprints pointing to the right
             foreach (var (fx, fy) in new[] { (6.5f, 3.02f), (13.8f, 3.02f), (27.2f, 3.02f), (40.5f, 3.02f), (86.5f, 3.02f), (109.5f, 3.02f), (126.5f, 3.02f) })
             {
                 MakeProp(props, $"Footprints_{fx:0}", art.footprints, mats.worldRestore,
                     new Vector3(fx, fy, -0.05f), EmberLayers.SortGround, 3, new Color(0.95f, 0.92f, 0.85f, 0.72f), Vector3.one);
             }
 
-            // Real forest.glb ferns, bushes, spruce sprigs, wildflowers & mushrooms along playable ground!
+            // small plants along the ground
             var rng = new System.Random(2026);
             foreach (var (tx, ty) in tops)
             {
@@ -2282,7 +2274,7 @@ namespace Ember.Editor
                         Color.white, new Vector3(sign * sc, sc, 1f));
                 }
 
-                // Occasional soft silhouetted foreground fern tuft framing the bottom edge!
+                // some foreground ferns
                 if (tx % 9 == 2 && art.forestFern != null)
                 {
                     MakeProp(props, $"ForeFern_{tx}", art.forestFern, mats.foliageRestore,
@@ -2350,7 +2342,7 @@ namespace Ember.Editor
             return null;
         }
 
-        // ---------------- Validation & SRS Audit ----------------
+        // ---- validation ----
 
         static string ValidateZone1()
         {
@@ -2433,14 +2425,14 @@ namespace Ember.Editor
             return body;
         }
 
-        // ---------------- Real URP 2D+3D Camera Screenshot Capture ----------------
+        // ---- screenshots ----
 
         static void CaptureVerificationScreenshots(string outDir)
         {
             Directory.CreateDirectory(outDir);
             const int W = 1280, H = 720;
 
-            // 1. Boot live title diorama (forest.glb + flame_princess.glb!)
+            // 1. title screen
             EditorSceneManager.OpenScene(BootScenePath, OpenSceneMode.Single);
             Shader.SetGlobalFloat("_EmberGlobalRestore", 0f);
             Shader.SetGlobalFloat("_EmberZoneProgress", 0.25f);
@@ -2451,7 +2443,7 @@ namespace Ember.Editor
             Shader.SetGlobalVector("_EmberSpiritPos", new Vector4(0f, -1.0f, 5.2f, 0.35f));
             RenderCameraToPng(Camera.main, Path.Combine(outDir, "shot_01_title_diorama.png"), W, H);
 
-            // 2. Zone 1 start (desaturated grieving grey forest.glb + glowing Flame Princess!)
+            // 2. zone 1 start
             EditorSceneManager.OpenScene(Zone1ScenePath, OpenSceneMode.Single);
             var cam = Camera.main;
             Shader.SetGlobalFloat("_EmberRestoreCount", 0f);
@@ -2461,14 +2453,14 @@ namespace Ember.Editor
             cam.transform.position = new Vector3(11.0f, 6.2f, CameraZ);
             RenderCameraToPng(cam, Path.Combine(outDir, "shot_02_zone1_start_gray.png"), W, H);
 
-            // 3. Closeup on Flame Princess on forest.glb ground!
+            // 3. player closeup
             float origOrtho = cam.orthographicSize;
             cam.orthographicSize = 2.6f;
             cam.transform.position = new Vector3(5.2f, 4.3f, CameraZ);
             RenderCameraToPng(cam, Path.Combine(outDir, "shot_03_flame_princess_closeup.png"), W, H);
             cam.orthographicSize = origOrtho;
 
-            // 4. Zone 1 Dead Spirit 1 + Thorn Barrier mid-color-restoration wave!
+            // 4. first spirit + thorns
             var zones = new Vector4[16];
             zones[0] = new Vector4(47.5f, 4.0f, 10.5f, 0.95f);
             Shader.SetGlobalFloat("_EmberRestoreCount", 1f);
@@ -2487,7 +2479,7 @@ namespace Ember.Editor
             cam.transform.position = new Vector3(48.5f, 6.3f, CameraZ);
             RenderCameraToPng(cam, Path.Combine(outDir, "shot_04_zone1_color_restore.png"), W, H);
 
-            // 5. Zone 1 Obsidian Warden 1 arena facing Flame Princess!
+            // 5. warden fight
             Shader.SetGlobalVector("_EmberSpiritPos", new Vector4(86.0f, 3.9f, 4.4f, 0.30f));
             if (player != null) player.transform.position = new Vector3(85.8f, 3.58f, 0f);
             cam.transform.position = new Vector3(90.0f, 6.2f, CameraZ);

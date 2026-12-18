@@ -7,19 +7,17 @@ using Ember.UI;
 
 namespace Ember.World
 {
-    /// <summary>
-    /// Dormant forest spirit checkpoint. Holding Interact (E / North) for 1 s within 1 u
-    /// at Flame >= 2 spends 2 Flame, awakens it, sets the active checkpoint, restores color in a circle,
-    /// adds an adaptive music layer, plays its memory StoryLine, and optionally unlocks Fireball
-    /// (SRS FR-OBJ-01..02, FR-FIRE-10, 4.6, 5.1).
-    /// </summary>
+    // Dead Spirit / checkpoint.
+    // Player stands close and holds interact for ~1s, which costs 2 Flame (needs at least 2).
+    // Once awake it becomes the respawn point, plays its memory line and can unlock the fireball.
+    // (FR-OBJ-01, FR-OBJ-02, FR-FIRE-10)
     public class DeadSpirit : MonoBehaviour
     {
         [Header("Config & Story")]
         public AbilityConfig abilityConfig;
         public StoryLine memoryLine;
         public bool unlocksFireball;
-        [Tooltip("Half-width offset so edge-to-center distance checks feel fair for SRS 1 u proximity.")]
+        [Tooltip("Added to the interact radius so it's measured from the player's edge, not their center.")]
         public float playerBodyPadding = 0.48f;
 
         [Header("Visuals")]
@@ -87,7 +85,7 @@ namespace Ember.World
                 return;
             }
 
-            // Gentle dim breathing on dormant spirit
+            // dim pulse while still asleep
             if (spiritLight != null)
                 spiritLight.intensity = 0.22f + Mathf.Sin(Time.time * 1.8f) * 0.06f + HoldProgress * 1.1f;
 
@@ -107,7 +105,7 @@ namespace Ember.World
                 {
                     HoldProgress = Mathf.Min(1f, HoldProgress + dt / Mathf.Max(0.15f, HoldDuration));
                     if (playerVisuals != null) { playerVisuals.SetSparkChanneling(true, HoldProgress); wasChannelingHere = true; }
-                    // Subtle vibrating resonance while channeling the Spark
+                    // shake a bit while charging
                     if (spriteRenderer != null)
                     {
                         float j = HoldProgress * 0.045f;
@@ -162,11 +160,11 @@ namespace Ember.World
             AudioManager.Play(SfxId.Spark, 1f, 0f);
             CameraFollow2D.Shake(0.18f, 0.3f);
 
-            // Set active checkpoint (SRS FR-OBJ-02)
+            // becomes the new checkpoint
             if (RespawnManager.Instance != null)
                 RespawnManager.Instance.SetCheckpoint(transform.position + Vector3.up * 0.65f);
 
-            // SRS FR-FIRE-10: First Dead Spirit in Zone 1 unlocks Fireball!
+            // first spirit in zone 1 gives the fireball
             if (unlocksFireball && playerAbilities != null && !playerAbilities.fireballUnlocked)
             {
                 playerAbilities.fireballUnlocked = true;

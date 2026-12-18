@@ -5,11 +5,9 @@ using Ember.Player;
 
 namespace Ember.World
 {
-    /// <summary>
-    /// Abyssal Black Ball thrown by Zone 2 Abyss Knights.
-    /// Deals heavy Flame health drain on hit (dropping the player to critical low health),
-    /// can be jumped over, dashed through (Dash grants invincibility), or shattered by Light Burst [Q].
-    /// </summary>
+    // Dark orb projectile thrown by the Zone 2 knights.
+    // Takes a big chunk of Flame on hit. The player can jump it, dash through it (dash is
+    // invincible) or break it with Light Burst.
     public class DarkOrb : MonoBehaviour
     {
         public SpriteRenderer orbRenderer;
@@ -59,7 +57,7 @@ namespace Ember.World
             float dt = Time.deltaTime;
             float step = speed * dt;
 
-            // Animate spinning menacing black abyss sphere
+            // spin + pulse
             if (orbRenderer != null)
             {
                 orbRenderer.transform.Rotate(0f, 0f, -340f * dt);
@@ -75,7 +73,7 @@ namespace Ember.World
             if (darkLight != null)
                 darkLight.intensity = 1.15f + Mathf.Sin(Time.time * 20f) * 0.25f;
 
-            // 1) Check player impact along swept circle step
+            // player hit (circle cast over this frame's movement so it can't tunnel through)
             int pMask = playerMask.value != 0 ? playerMask.value : ~0;
             var pHits = Physics2D.CircleCastAll(transform.position, hitRadius, direction, step, pMask);
             for (int i = 0; i < pHits.Length; i++)
@@ -86,11 +84,11 @@ namespace Ember.World
                 var pc = c.GetComponentInParent<PlayerController2D>();
                 var flame = c.GetComponentInParent<Flame>();
                 if (pc == null || pc.IsInvincible || (flame != null && flame.IsExtinguished))
-                    continue; // Dash invincibility cleanly dodges straight through the Black Ball!
+                    continue; // dashing through it
 
                 int finalDmg = flameDamage;
                 if (leaveOneIfHealthy && flame != null && flame.Current >= 3 && flame.Current - finalDmg < 1)
-                    finalDmg = flame.Current - 1; // Drop straight to critical 1/10 low health rather than unfair instant spawn death
+                    finalDmg = flame.Current - 1; // don't one-shot a healthy player, leave them on 1
 
                 pc.ApplyContactHit(transform.position, finalDmg, 0.45f, new Vector2(7.6f, 5.4f));
 
@@ -100,7 +98,7 @@ namespace Ember.World
                 return;
             }
 
-            // 2) Check solid ground collision
+            // hit a wall/floor
             if (groundMask.value != 0)
             {
                 var gHit = Physics2D.CircleCast(transform.position, hitRadius * 0.65f, direction, step, groundMask);
@@ -118,7 +116,7 @@ namespace Ember.World
                 Shatter(transform.position, new Color(0.16f, 0.08f, 0.28f, 0.85f), 10);
         }
 
-        /// <summary>Called when the player unleashes Light Burst [Q] within 4 u to purify/shatter the Black Ball!</summary>
+        // called by Light Burst when the orb is in range
         public void DispelByLightBurst()
         {
             if (impacted) return;

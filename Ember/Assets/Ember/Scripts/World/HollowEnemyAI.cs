@@ -17,14 +17,10 @@ namespace Ember.World
         Dispelled
     }
 
-    /// <summary>
-    /// Full 3D skinned-rig AI & procedural animator for Zone 2 Hollow enemies:
-    ///   - Abyss Knight (knight_artorias, 17 bones): patrols, throws heavy-draining Abyssal Black Balls
-    ///     with a visible charging orb in his left hand, and lunges with sweeping greatsword cleaves!
-    ///   - Great Grey Wolf (great_grey_wolf_sif, 16 bones): fast quadruped pack hunter accompanying a paired Knight,
-    ///     bounding gallop with spine flex, wagging/whipping tail, opening jaw lunge bites, and stagger/howl cues!
-    /// Dispelling either enemy grants Flame health (clamped to max 10) and releases a rising Freed Spirit.
-    /// </summary>
+    // AI + procedural animation for the two Zone 2 enemies (3D skinned rigs).
+    //  Knight: patrols, throws a dark orb from range, charges and slashes up close.
+    //  Wolf:   faster melee enemy, follows a paired knight and joins in when the knight is fighting.
+    // Killing either one gives back some Flame and spawns a freed spirit that floats up.
     [RequireComponent(typeof(Collider2D))]
     public class HollowEnemyAI : MonoBehaviour
     {
@@ -35,9 +31,9 @@ namespace Ember.World
 
         [Header("Data & Pairing")]
         public HollowEnemyConfig config;
-        [Tooltip("Optional paired Knight so the Wolf alerts when its master enters combat.")]
+        [Tooltip("Knight this wolf follows (optional).")]
         public HollowEnemyAI pairedLeader;
-        [Tooltip("Optional override: +1 Fireball hit to dispel (for the final guardian Knight).")]
+        [Tooltip("Takes one extra fireball hit (used for the last knight).")]
         public bool isEliteGuardian = false;
 
         [Header("Patrol Bounds")]
@@ -57,14 +53,14 @@ namespace Ember.World
 
         bool UsingUnityAnimator => useUnityAnimator && unityAnimator != null && unityAnimator.runtimeAnimatorController != null;
 
-        [Header("3D Skinned Rig Root")]
+        [Header("Rig")]
         public Transform yawRoot;
         public SkinnedMeshRenderer skinnedMesh;
         public float facingRightYaw = -64f;
         public float facingLeftYaw = 64f;
         public float turnSpeed = 10f;
 
-        [Header("Knight Bones (17-bone Artorias rig)")]
+        [Header("Knight Bones")]
         public Transform pelvis;
         public Transform spine;
         public Transform chest;
@@ -83,7 +79,7 @@ namespace Ember.World
         public Transform legRLower;
         public Transform tasset;
 
-        [Header("Wolf Extra Bones (16-bone Sif rig — shares pelvis/spine/chest/neck/head)")]
+        [Header("Wolf Bones (also uses pelvis/spine/chest/neck/head above)")]
         public Transform jaw;
         public Transform tailBase;
         public Transform tailTip;
@@ -96,7 +92,7 @@ namespace Ember.World
         public Transform backRUpper;
         public Transform backRLower;
 
-        [Header("Combat FX & Projectile")]
+        [Header("FX / Projectile")]
         public DarkOrb darkOrbPrefab;
         public Transform orbSpawnPoint;
         public SpriteRenderer handOrbChargeRenderer;
@@ -131,7 +127,7 @@ namespace Ember.World
         float stridePhase;
         float lastHalfStep;
 
-        // Melee charge / slash state
+        // melee
         float chargeTargetX;
         float chargeTelegraphTimer;
         float chargeElapsed;
@@ -141,13 +137,13 @@ namespace Ember.World
         float attackAnimTimer;
         float slashArcAlpha;
 
-        // Ranged Black Ball state (Knight)
+        // orb (knight)
         float orbChargeTimer;
         float orbFollowThroughTimer;
         float orbCooldownTimer;
         bool orbFiredThisCast;
 
-        // Reactions
+        // stagger / back away
         float backAwayTimer;
         float backAwayDir = 1f;
         float staggerTimer;
@@ -157,7 +153,7 @@ namespace Ember.World
         bool hasCountedFreedThisLife;
         Coroutine dispelRoutine;
 
-        // Smoothed Euler vectors for fluid 3D animation
+        // smoothed bone rotations
         readonly Quaternion[] curRots = new Quaternion[22];
         bool rotsInitialized;
 
@@ -319,7 +315,7 @@ namespace Ember.World
                     break;
             }
 
-            // Smooth 3D turning + natural lateral spine flex into turns
+            // turn around smoothly, bend the spine a bit while turning
             float targetYaw = facing >= 0f ? facingRightYaw : facingLeftYaw;
             float yawDelta = Mathf.DeltaAngle(currentYaw, targetYaw);
             turnBend = Mathf.Lerp(turnBend, Mathf.Clamp(yawDelta / 90f, -1f, 1f), 1f - Mathf.Exp(-10f * dt));
@@ -390,18 +386,18 @@ namespace Ember.World
             float absY = Mathf.Abs(diff.y);
             float dist = diff.magnitude;
 
-            // Paired wolf gets slightly wider alert range when its Knight enters combat!
+            // wolf notices the player from further away if its knight is already fighting
             bool leaderAlert = pairedLeader != null && pairedLeader.CurrentState != HollowEnemyState.Dispelled && pairedLeader.IsInCombat;
             float effectiveDetect = leaderAlert ? DetectRadius * 1.65f : DetectRadius;
 
-            // 1) Melee charge if player is close (and not mid-dash)
+            // close -> melee charge (ignored while the player is dashing)
             if (chargeCooldownTimer <= 0f && !player.IsDashing && dist <= effectiveDetect && absY <= VerticalTol)
             {
                 BeginCharge(diff.x >= 0f ? 1f : -1f);
                 return;
             }
 
-            // 2) Knight throws an Abyssal Black Ball at mid-to-long range!
+            // further away -> knight throws an orb
             if (CanThrowOrb && orbCooldownTimer <= 0f && absX >= OrbMinRange && absX <= OrbThrowRange && absY <= VerticalTol + 1.6f)
             {
                 facing = diff.x >= 0f ? 1f : -1f;
@@ -475,7 +471,7 @@ namespace Ember.World
                 Vector2 delta = aimTarget - (Vector2)spawn;
                 if (delta.sqrMagnitude > 0.04f)
                 {
-                    // Clamp vertical pitch to +-20 deg so jumping cleanly dodges it!
+                    // limit the aim angle to 20 deg, otherwise you can't jump over it
                     float ang = Mathf.Atan2(delta.y, Mathf.Max(0.35f, Mathf.Abs(delta.x)));
                     ang = Mathf.Clamp(ang, -20f * Mathf.Deg2Rad, 20f * Mathf.Deg2Rad);
                     dir = new Vector2(facing * Mathf.Cos(ang), Mathf.Sin(ang)).normalized;
@@ -734,7 +730,7 @@ namespace Ember.World
                 pc.ApplyContactHit(transform.position, ContactCost, ContactFreeze, Knockback);
         }
 
-        // ---------------- 3D Skinned Procedural Animation ----------------
+        // ---- procedural animation ----
 
         void SetBone(int slot, Transform tf, Vector3 targetEuler, float blend)
         {
@@ -829,7 +825,7 @@ namespace Ember.World
                     {
                         float u = Mathf.Clamp01(1f - orbChargeTimer / Mathf.Max(0.05f, OrbChargeDur));
                         float tremb = Mathf.Sin(time * 38f) * 3.5f * u;
-                        // Coil torso back & lift left hand high-side charging the swirling Black Ball!
+                        // charging the orb: lean back, left hand up
                         rSp = new Vector3(10f * u, -22f * u, 0f);
                         rCh = new Vector3(8f * u, -24f * u, 0f);
                         rHd = new Vector3(-10f * u, 36f * u, 0f);
@@ -848,7 +844,7 @@ namespace Ember.World
                     }
                     else
                     {
-                        // Explosive forward hurl of the Black Ball!
+                        // throw
                         speed = 24f;
                         rSp = new Vector3(-22f, 18f, 0f);
                         rCh = new Vector3(-16f, 28f, 0f);
@@ -874,7 +870,7 @@ namespace Ember.World
                     speed = 18f;
                     if (chargeTelegraphTimer > 0f)
                     {
-                        // Menacing overhead greatsword windup!
+                        // sword wind-up
                         rSp = new Vector3(12f, 18f, 0f);
                         rCh = new Vector3(10f, 22f, 0f);
                         rHd = new Vector3(-14f, -30f, 0f);
@@ -888,7 +884,7 @@ namespace Ember.World
                     }
                     else if (attackAnimTimer > 0f)
                     {
-                        // Sweeping Abyssal Greatsword cleave!
+                        // slash
                         speed = 26f;
                         float swU = 1f - (attackAnimTimer / 0.28f);
                         float arc = Mathf.Lerp(-55f, 48f, swU * swU * (3f - 2f * swU));
@@ -907,7 +903,7 @@ namespace Ember.World
                     }
                     else
                     {
-                        // Full-speed heavy knight sprint!
+                        // run
                         rSp = new Vector3(-18f, -sinS * 10f, 0f);
                         rCh = new Vector3(-14f, sinS * 14f + 8f, 0f);
                         rHd = new Vector3(20f, -8f, 0f);
@@ -992,7 +988,7 @@ namespace Ember.World
             float breath = Mathf.Sin(time * 2.8f);
             float pant = Mathf.Sin(time * 7.2f);
             bool galloping = CurrentState == HollowEnemyState.Charging && chargeTelegraphTimer <= 0f && chargeRecoveryTimer <= 0f;
-            // Paw-locked stride frequency calibrated for sleek 1.24-scale wolf legs (eliminates foot-sliding!)
+            // stride speed tuned for the wolf's scale (1.24) so the paws don't slide
             stridePhase += absDx * (galloping ? 3.85f : 5.05f);
 
             float half = Mathf.Floor(stridePhase / Mathf.PI);
@@ -1024,7 +1020,7 @@ namespace Ember.World
             float cosS = Mathf.Cos(stridePhase);
             float w = Mathf.Clamp01(smoothedSpeed / Mathf.Max(0.25f, PatrolSpeed));
 
-            // Subtle dynamic awareness when Flame Princess enters prowling sightline (< 9 u)
+            // look at the player when they're within ~9 units
             float alert = 0f;
             float lookPitch = 0f;
             if (player != null && CurrentState == HollowEnemyState.Patrolling)
@@ -1038,10 +1034,10 @@ namespace Ember.World
                 }
             }
 
-            // Natural lateral curve through spine/neck/tail when turning around
+            // bend spine/neck/tail when turning
             float bendYaw = turnBend * (facing >= 0f ? -1f : 1f);
 
-            // Organic standing wolf posture (slight natural canine hind-leg angulation — never stiff straight legs!)
+            // base standing pose, back legs slightly bent
             Vector3 rPelv = new Vector3(2f + breath * 0.8f, 0f, 0f);
             Vector3 rSp = new Vector3(-2f + breath * 1.6f, bendYaw * 16f, 0f);
             Vector3 rCh = new Vector3(-breath * 1.4f, bendYaw * 12f, 0f);
@@ -1065,7 +1061,7 @@ namespace Ember.World
                 {
                     if (w < 0.08f && patrolPauseTimer > 0f)
                     {
-                        // Calm sniffing / scanning pause at patrol edge
+                        // idle at the end of the patrol
                         float sniff = Mathf.Sin(time * 4.6f) * 2.8f;
                         float dip = (1f - alert) * 0.65f;
                         rNk.x -= 16f * dip - sniff * dip;
@@ -1075,7 +1071,7 @@ namespace Ember.World
                     }
                     else
                     {
-                        // Smooth 2-beat diagonal timber-wolf trot (FL+BR paired vs FR+BL, crisp swing-phase wrist/hock fold!)
+                        // trot: diagonal legs move together (FL+BR, FR+BL)
                         float fL = sinS;
                         float fR = -sinS;
                         float bR = Mathf.Sin(stridePhase - 0.22f);
@@ -1092,7 +1088,7 @@ namespace Ember.World
                         rBRU = new Vector3(bR * (amp * 0.92f) + 6f, 0f, 0f);
                         rBRL = new Vector3(-Mathf.Pow(Mathf.Clamp01(Mathf.Cos(stridePhase - 0.22f)), 1.3f) * 28f * w - 10f, 0f, 0f);
 
-                        // Level, efficient wolf back with subtle roll & head stabilization
+                        // keep the back and head fairly level
                         rPelv = new Vector3(cosS * 2.5f * w, -sinS * 3.5f * w, sinS * 2.5f * w);
                         rSp = new Vector3(-cosS * 3.2f * w, sinS * 5f * w + bendYaw * 15f, 0f);
                         rCh = new Vector3(cosS * 2.2f * w, -sinS * 4f * w + bendYaw * 11f, -sinS * 2f * w);
@@ -1110,7 +1106,7 @@ namespace Ember.World
                     speed = 20f;
                     if (chargeTelegraphTimer > 0f)
                     {
-                        // Deep predator stalking/pounce bow: shoulders low, hind legs coiled like springs, jaw snarling!
+                        // crouch before the pounce
                         float snarl = Mathf.Sin(time * 34f) * 2.5f;
                         rPelv = new Vector3(-12f, 0f, 0f);
                         rSp = new Vector3(8f, 0f, 0f);
@@ -1128,7 +1124,7 @@ namespace Ember.World
                     }
                     else if (chargeRecoveryTimer > 0f)
                     {
-                        // Cushioned braking skid-stop planting front paws forward!
+                        // stopping
                         float rk = chargeRecoveryTimer / 0.28f;
                         rPelv = new Vector3(14f * rk, 0f, 0f);
                         rSp = new Vector3(-8f * rk, 0f, 0f);
@@ -1143,7 +1139,7 @@ namespace Ember.World
                     }
                     else if (attackAnimTimer > 0f)
                     {
-                        // Parabolic wolf pounce leap & crisp snapping bite!
+                        // pounce + bite
                         speed = 26f;
                         float lu = 1f - (attackAnimTimer / 0.28f);
                         float arc = Mathf.Sin(lu * Mathf.PI);
@@ -1164,7 +1160,7 @@ namespace Ember.World
                     }
                     else
                     {
-                        // Authentic 4-beat asymmetric canine rotary gallop (FL -> FR -> BR -> BL) with flexible spine!
+                        // gallop, legs in order FL, FR, BR, BL
                         float pFL = stridePhase;
                         float pFR = stridePhase - 0.48f;
                         float pBR = stridePhase + Mathf.PI + 0.12f;
@@ -1172,7 +1168,7 @@ namespace Ember.World
 
                         float sFL = Mathf.Sin(pFL), sFR = Mathf.Sin(pFR);
                         float sBR = Mathf.Sin(pBR), sBL = Mathf.Sin(pBL);
-                        float ext = Mathf.Sin(stridePhase - 0.22f); // +1 = fully extended flight, -1 = coiled gathered
+                        float ext = Mathf.Sin(stridePhase - 0.22f); // 1 = stretched out, -1 = legs gathered
 
                         rPelv = new Vector3(-ext * 12f, 0f, 0f);
                         rSp = new Vector3(ext * 15f, bendYaw * 10f, 0f);
@@ -1194,7 +1190,7 @@ namespace Ember.World
                         rBRU = new Vector3(sBR * 42f, 0f, 0f);
                         rBRL = new Vector3(sBR < -0.15f ? 14f * (-sBR) : -32f * Mathf.Clamp01(sBR + 0.2f) - 6f, 0f, 0f);
 
-                        // Airborne suspension phase right as legs pass mid-gather/extension
+                        // small hop in the middle of the stride
                         pelvY = Mathf.Max(0f, ext) * 0.065f - 0.025f;
                         targetPounceY = Mathf.Max(0f, ext - 0.25f) * 0.09f;
                     }
@@ -1203,7 +1199,7 @@ namespace Ember.World
 
                 case HollowEnemyState.BackingAway:
                 {
-                    // Defensive low snarl while stepping backwards with tucked tail
+                    // backing away, tail down
                     rPelv = new Vector3(8f, 0f, 0f);
                     rSp = new Vector3(-6f, 0f, 0f);
                     rNk = new Vector3(-14f, 0f, 0f);
