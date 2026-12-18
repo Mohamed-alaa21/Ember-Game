@@ -82,7 +82,7 @@ namespace Ember.Editor
             (6,   "Move with A / D or Arrow keys. Jump with Space (hold for higher)."),
             (10,  "Embers restore +1 Flame. Your Flame is your light, health, and ability power."),
             (15,  "Jump the gap. Falling below the forest costs 1 Flame."),
-            (27,  "Too wide to jump. Jump, then press Left Shift (or RB) to Dash across (-1 Flame)."),
+            (27,  "Too wide to jump. Ride the moving platform, or Jump then press Left Shift (or RB) to Dash across (-1 Flame)."),
             (43,  "A dormant Dead Spirit. Hold E (or Y/Triangle) within 1 u to Give a Spark (-2 Flame)."),
             (50,  "Obsidian thorns block the way. Press F or J (or X/Square) to cast Fireball (-1 Flame, needs 2+)."),
             (81,  "An Obsidian Warden. Dash past it, leap over via the root ledge, or hit it twice with Fireball to free it."),
@@ -2092,6 +2092,27 @@ namespace Ember.Editor
                 var ai = go.GetComponent<WardenAI>();
                 ai.minX = wd.minX;
                 ai.maxX = wd.maxX;
+            }
+
+            // moving platform over the wide gap (x 30..36). top is flush with the ground (y=3)
+            // so the player can walk on and off it at both ends
+            {
+                var mp = new GameObject("MovingPlatform_@33");
+                mp.layer = EmberLayers.SafeLayer(EmberLayers.Ground);
+                mp.transform.position = new Vector3(33.5f, 2.7f, 0f);
+                mp.transform.localScale = new Vector3(2.2f, 0.6f, 1f);
+                var msr = mp.AddComponent<SpriteRenderer>();
+                msr.sprite = art.tilePlatMid;
+                msr.sharedMaterial = mats.worldRestore;
+                msr.sortingLayerName = EmberLayers.SortGround;
+                mp.AddComponent<BoxCollider2D>().sharedMaterial = art.noFriction;
+                var mrb = mp.AddComponent<Rigidbody2D>();
+                mrb.bodyType = RigidbodyType2D.Kinematic;
+                mrb.gravityScale = 0f;
+                mrb.constraints = RigidbodyConstraints2D.FreezeRotation;
+                var mover = mp.AddComponent<MovingPlatform>();
+                mover.pointA = new Vector2(-2.4f, 0f);
+                mover.pointB = new Vector2(2.4f, 0f);
             }
 
             // extra lanterns
