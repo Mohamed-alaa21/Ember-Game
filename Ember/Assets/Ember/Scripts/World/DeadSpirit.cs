@@ -38,10 +38,7 @@ namespace Ember.World
         bool wasChannelingHere;
         Vector3 visualBaseLocalPos;
 
-        int SparkCost => abilityConfig != null ? abilityConfig.sparkCost : 2;
-        int MinFlame => abilityConfig != null ? abilityConfig.minFlameForSpark : 2;
-        float HoldDuration => abilityConfig != null ? abilityConfig.sparkHoldDuration : 1f;
-        float InteractRadius => (abilityConfig != null ? abilityConfig.sparkInteractRadius : 1f) + playerBodyPadding;
+        float InteractRadius => abilityConfig.sparkInteractRadius + playerBodyPadding;
 
         void Start()
         {
@@ -97,13 +94,13 @@ namespace Ember.World
 
             float dist = Vector2.Distance(player.transform.position, transform.position + Vector3.up * 0.55f);
             bool inRange = dist <= InteractRadius;
-            bool canAfford = playerFlame.CanAfford(SparkCost, MinFlame);
+            bool canAfford = playerFlame.CanAfford(abilityConfig.sparkCost, abilityConfig.minFlameForSpark);
 
             if (inRange)
             {
                 if (canAfford && EmberInput.InteractHeld)
                 {
-                    HoldProgress = Mathf.Min(1f, HoldProgress + dt / Mathf.Max(0.15f, HoldDuration));
+                    HoldProgress = Mathf.Min(1f, HoldProgress + dt / Mathf.Max(0.15f, abilityConfig.sparkHoldDuration));
                     if (playerVisuals != null) { playerVisuals.SetSparkChanneling(true, HoldProgress); wasChannelingHere = true; }
                     // shake a bit while charging
                     if (spriteRenderer != null)
@@ -116,9 +113,7 @@ namespace Ember.World
                 }
                 else
                 {
-                    HoldProgress = Mathf.Max(0f, HoldProgress - dt * 3f);
-                    if (wasChannelingHere && playerVisuals != null) { playerVisuals.SetSparkChanneling(false, 0f); wasChannelingHere = false; }
-                    if (spriteRenderer != null) spriteRenderer.transform.localPosition = visualBaseLocalPos;
+                    CancelHold(dt);
                 }
 
                 if (progressRing != null && !IsAwakened)
@@ -129,22 +124,34 @@ namespace Ember.World
             }
             else
             {
-                HoldProgress = Mathf.Max(0f, HoldProgress - dt * 3f);
-                if (wasChannelingHere && playerVisuals != null) { playerVisuals.SetSparkChanneling(false, 0f); wasChannelingHere = false; }
-                if (spriteRenderer != null) spriteRenderer.transform.localPosition = visualBaseLocalPos;
+                CancelHold(dt);
                 if (progressRing != null)
                     progressRing.SetState(false, 0f, "", true);
             }
         }
 
+        void CancelHold(float dt)
+        {
+            HoldProgress = Mathf.Max(0f, HoldProgress - dt * 3f);
+            StopChanneling();
+            if (spriteRenderer != null) spriteRenderer.transform.localPosition = visualBaseLocalPos;
+        }
+
+        void StopChanneling()
+        {
+            if (!wasChannelingHere || playerVisuals == null) return;
+            playerVisuals.SetSparkChanneling(false, 0f);
+            wasChannelingHere = false;
+        }
+
         void Awaken()
         {
             if (IsAwakened || playerFlame == null) return;
-            if (!playerFlame.TrySpend(SparkCost, MinFlame)) return;
+            if (!playerFlame.TrySpend(abilityConfig.sparkCost, abilityConfig.minFlameForSpark)) return;
 
             IsAwakened = true;
             HoldProgress = 1f;
-            if (wasChannelingHere && playerVisuals != null) { playerVisuals.SetSparkChanneling(false, 0f); wasChannelingHere = false; }
+            StopChanneling();
             if (progressRing != null)
                 progressRing.SetState(false, 0f, "", true);
 
@@ -181,6 +188,7 @@ namespace Ember.World
 
         void OnDrawGizmosSelected()
         {
+            if (abilityConfig == null) return;
             Gizmos.color = new Color(0.35f, 0.95f, 0.85f, 0.5f);
             Gizmos.DrawWireSphere(transform.position + Vector3.up * 0.55f, InteractRadius);
         }

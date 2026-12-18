@@ -18,10 +18,10 @@ namespace Ember.World
     // Obsidian Warden (zone 1 enemy).
     // State machine: patrol -> charge when the player gets close, backs away from Light Burst,
     // staggers on fireball hits and gets dispelled after enough hits.
-    // The second half of the file is the procedural animation for the sprite rig (legs, torso,
-    // cloak, head, arm, sword). It's only used when there's no Animator controller assigned.
+    // The procedural animation for the sprite rig (legs, torso, cloak, head, arm, sword) is in
+    // WardenAI.Animation.cs (it also sets the Animator parameters when an Animator is used).
     [RequireComponent(typeof(Collider2D))]
-    public class WardenAI : MonoBehaviour
+    public partial class WardenAI : MonoBehaviour
     {
         static readonly int PropHitFlash = Shader.PropertyToID("_HitFlash");
         static readonly int PropStagger = Shader.PropertyToID("_StaggerAmount");
@@ -122,25 +122,22 @@ namespace Ember.World
         const float SlashSwingDuration = 0.24f;
         const float ChargeRecoveryDuration = 0.26f;
 
-        float DetectRadius => config != null ? config.detectionRadius : 3f;
-        float VerticalTol => config != null ? config.verticalDetectTolerance : 2.2f;
-        float PatrolSpeed => config != null ? config.patrolSpeed : 2.1f;
-        float ChargeMult => config != null ? config.chargeSpeedMultiplier : 2.5f;
-        float TelegraphDur => config != null ? Mathf.Max(0.24f, config.chargeTelegraphDuration) : 0.26f;
-        float ChargeOvershoot => config != null ? config.chargeOvershoot : 1.35f;
-        float MaxChargeDur => config != null ? config.maxChargeDuration : 1.55f;
-        float ChargeCooldown => config != null ? config.chargeCooldown : 1.05f;
-        float BackAwaySpeed => config != null ? config.backAwaySpeed : 3.4f;
-        int HitsToDispel => isHeavyVariant ? 3 : (config != null ? config.hitsToDispel : 2);
-        int DispelFlameReward => config != null
-            ? (isHeavyVariant && config.dispelFlameReward > 0 && config.hitsToDispel < 3 ? config.dispelFlameReward + 1 : config.dispelFlameReward)
-            : (isHeavyVariant ? 4 : 3);
-        int ContactCost => config != null ? config.contactFlameCost : 1;
-        float ContactFreeze => config != null ? config.contactFreezeDuration : 0.4f;
-        Vector2 Knockback => config != null ? config.knockbackVelocity : new Vector2(6.8f, 5.2f);
+        float TelegraphDur => Mathf.Max(0.24f, config.chargeTelegraphDuration); // shorter than this is unfair
+        int HitsToDispel => isHeavyVariant ? 3 : config.hitsToDispel;
+        int DispelFlameReward
+        {
+            get
+            {
+                int r = config.dispelFlameReward;
+                // heavy one using the normal config gets +1 since it takes an extra hit
+                if (isHeavyVariant && r > 0 && config.hitsToDispel < 3) r++;
+                return r;
+            }
+        }
 
         void Awake()
         {
+            if (config == null) Debug.LogError(name + ": WardenAI has no config", this);
             bodyCol = GetComponent<Collider2D>();
             mpb = new MaterialPropertyBlock();
             spawnPos = transform.position;
@@ -279,7 +276,7 @@ namespace Ember.World
 
         void TickPatrol(float dt)
         {
-            float x = transform.position.x + patrolDir * PatrolSpeed * dt;
+            float x = transform.position.x + patrolDir * config.patrolSpeed * dt;
             if (x >= maxX) { x = maxX; patrolDir = -1; }
             else if (x <= minX) { x = minX; patrolDir = 1; }
             transform.position = new Vector3(x, transform.position.y, transform.position.z);
@@ -289,11 +286,11 @@ namespace Ember.World
             if (chargeCooldownTimer <= 0f && player != null && !player.ControlsLocked && !player.IsDashing)
             {
                 Vector2 diff = player.transform.position - transform.position;
-                if (diff.magnitude <= DetectRadius && Mathf.Abs(diff.y) <= VerticalTol)
+                if (diff.magnitude <= config.detectionRadius && Mathf.Abs(diff.y) <= config.verticalDetectTolerance)
                 {
                     float dir = diff.x >= 0f ? 1f : -1f;
                     facing = dir;
-                    chargeTargetX = Mathf.Clamp(player.transform.position.x + dir * ChargeOvershoot, minX - 1.2f, maxX + 1.2f);
+                    chargeTargetX = Mathf.Clamp(player.transform.position.x + dir * config.chargeOvershoot, minX - 1.2f, maxX + 1.2f);
                     chargeTelegraphTimer = TelegraphDur;
                     chargeElapsed = 0f;
                     chargeRecoveryTimer = 0f;
@@ -318,7 +315,7 @@ namespace Ember.World
                     float dxP = player.transform.position.x - transform.position.x;
                     if (Mathf.Abs(dxP) > 0.15f)
                         facing = dxP >= 0f ? 1f : -1f;
-                    chargeTargetX = Mathf.Clamp(player.transform.position.x + facing * ChargeOvershoot, minX - 1.2f, maxX + 1.2f);
+                    chargeTargetX = Mathf.Clamp(player.transform.position.x + facing * config.chargeOvershoot, minX - 1.2f, maxX + 1.2f);
                 }
                 if (chargeTelegraphTimer <= 0f && dustParticles != null)
                     dustParticles.Emit(8);
@@ -329,13 +326,13 @@ namespace Ember.World
             if (chargeRecoveryTimer > 0f)
             {
                 chargeRecoveryTimer -= dt;
-                float skid = (chargeRecoveryTimer / ChargeRecoveryDuration) * PatrolSpeed * 0.65f;
+                float skid = (chargeRecoveryTimer / ChargeRecoveryDuration) * config.patrolSpeed * 0.65f;
                 float nx = Mathf.Clamp(transform.position.x + facing * skid * dt, minX - 1.4f, maxX + 1.4f);
                 transform.position = new Vector3(nx, transform.position.y, transform.position.z);
                 if (chargeRecoveryTimer <= 0f)
                 {
                     CurrentState = WardenState.Patrolling;
-                    chargeCooldownTimer = ChargeCooldown;
+                    chargeCooldownTimer = config.chargeCooldown;
                     patrolDir = transform.position.x > (minX + maxX) * 0.5f ? -1 : 1;
                 }
                 return;
@@ -343,7 +340,7 @@ namespace Ember.World
 
             // 2. run at the player
             chargeElapsed += dt;
-            float speed = PatrolSpeed * ChargeMult;
+            float speed = config.patrolSpeed * config.chargeSpeedMultiplier;
             float nextX = Mathf.MoveTowards(transform.position.x, chargeTargetX, speed * dt);
             transform.position = new Vector3(nextX, transform.position.y, transform.position.z);
 
@@ -355,7 +352,7 @@ namespace Ember.World
                 TriggerSwordSlash();
             }
 
-            if (distToTarget <= 0.06f || chargeElapsed >= MaxChargeDur)
+            if (distToTarget <= 0.06f || chargeElapsed >= config.maxChargeDuration)
             {
                 if (!hasSlashedThisCharge) TriggerSwordSlash();
                 chargeRecoveryTimer = ChargeRecoveryDuration;
@@ -378,7 +375,7 @@ namespace Ember.World
         void TickBackAway(float dt)
         {
             backAwayTimer -= dt;
-            float nextX = Mathf.Clamp(transform.position.x + backAwayDir * BackAwaySpeed * dt, minX - 1.2f, maxX + 1.2f);
+            float nextX = Mathf.Clamp(transform.position.x + backAwayDir * config.backAwaySpeed * dt, minX - 1.2f, maxX + 1.2f);
             transform.position = new Vector3(nextX, transform.position.y, transform.position.z);
             facing = -backAwayDir;
             if (backAwayTimer <= 0f)
@@ -424,7 +421,7 @@ namespace Ember.World
             else
             {
                 CurrentState = WardenState.Staggered;
-                staggerTimer = config != null ? config.staggerDuration : staggerDurationOverride;
+                staggerTimer = config.staggerDuration;
                 AudioManager.Play(SfxId.WardenStagger, 0.95f, 0.04f);
                 CameraFollow2D.Shake(0.14f, 0.16f);
             }
@@ -473,7 +470,7 @@ namespace Ember.World
 
         IEnumerator DispelRoutine()
         {
-            float dur = config != null ? config.dispelDissolveDuration : 0.75f;
+            float dur = config.dispelDissolveDuration;
             float t = 0f;
 
             if (freedSpiritRenderer != null)
@@ -528,322 +525,7 @@ namespace Ember.World
 
             var pc = other.GetComponentInParent<PlayerController2D>();
             if (pc != null && !pc.IsInvincible)
-                pc.ApplyContactHit(transform.position, ContactCost, ContactFreeze, Knockback);
-        }
-
-        // Poses the 7 rig parts. Everything is in facing-left space, visualRoot gets
-        // scale.x = -1 when facing right. Note: +Z rotation is counter-clockwise.
-        void AnimateArticulatedRig(float dt, float absDx)
-        {
-            float baseScale = isHeavyVariant ? 1.22f : 1f;
-            float xSign = (spriteFacesLeft ? (facing > 0f ? -1f : 1f) : (facing < 0f ? -1f : 1f));
-            visualRoot.localScale = new Vector3(xSign * baseScale, baseScale, 1f);
-
-            float time = Time.time;
-            bool isRunning = CurrentState == WardenState.Charging && chargeTelegraphTimer <= 0f && chargeRecoveryTimer <= 0f;
-            float phaseRate = isRunning ? 3.85f : 2.95f;
-            stridePhase += absDx * phaseRate;
-
-            // dust on each footstep while running
-            float halfStep = Mathf.Floor(stridePhase / Mathf.PI);
-            if (halfStep != lastStrideHalfStep)
-            {
-                lastStrideHalfStep = halfStep;
-                if (isRunning && dustParticles != null)
-                    dustParticles.Emit(3);
-            }
-
-            if (UsingUnityAnimator && unityAnimator.isActiveAndEnabled)
-            {
-                unityAnimator.SetBool(AnimIsKneeling, false);
-                unityAnimator.SetInteger(AnimState, (int)CurrentState);
-                unityAnimator.SetBool(AnimTelegraph, chargeTelegraphTimer > 0f);
-                unityAnimator.SetBool(AnimIsAttacking, slashAnimTimer > 0f);
-
-                // eye glow and slash arc still need updating when the Animator is driving the pose
-                Color eCol = CurrentState == WardenState.Staggered
-                    ? new Color(1f, 0.72f, 0.25f, 0.65f)
-                    : (CurrentState == WardenState.Charging
-                        ? new Color(1f, 0.32f, 0.14f, 0.98f)
-                        : new Color(0.92f, 0.35f, 0.25f, CurrentState == WardenState.BackingAway ? 0.14f : 0.28f + 0.08f * Mathf.Sin(time * 3.1f)));
-                float eScale = CurrentState == WardenState.Charging ? 0.28f : (CurrentState == WardenState.Staggered ? 0.20f : 0.16f);
-                if (eyeGlintRenderer != null && CurrentState != WardenState.Dispelled)
-                {
-                    eyeGlintRenderer.color = eCol;
-                    eyeGlintRenderer.transform.localScale = new Vector3(eScale * 1.4f, eScale * 0.72f, 1f);
-                }
-                if (slashArcRenderer != null)
-                {
-                    float a = Mathf.Clamp01(slashArcAlpha);
-                    slashArcRenderer.color = new Color(1f, 0.85f, 0.75f, a);
-                    float sc = Mathf.Lerp(1.15f, 1.62f, 1f - a);
-                    slashArcRenderer.transform.localScale = new Vector3(sc, sc * 1.08f, 1f);
-                    slashArcRenderer.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-26f, 22f, 1f - a));
-                }
-                return;
-            }
-
-            float sinS = Mathf.Sin(stridePhase);
-            float cosS = Mathf.Cos(stridePhase);
-            float breath = Mathf.Sin(time * 2.5f);
-
-            // target values for this frame
-            float tTorsoRot = 0f, tHeadRot = 0f, tCloakRot = 0f, tArmRot = 0f, tSwordRot = 0f;
-            float tLegFRot = 0f, tLegBRot = 0f;
-            Vector3 tTorsoOff = Vector3.zero;
-            Vector3 tSwordOff = Vector3.zero;
-            Vector3 tLegFOff = Vector3.zero;
-            Vector3 tLegBOff = Vector3.zero;
-            float blendSpeed = 14f;
-            float eyeAlpha = 0.28f;
-            float eyeScale = 0.16f;
-            Color eyeCol = new Color(0.92f, 0.35f, 0.25f, 1f);
-
-            switch (CurrentState)
-            {
-                case WardenState.Patrolling:
-                {
-                    float walkAmt = Mathf.Clamp01(smoothedSpeed / Mathf.Max(0.2f, PatrolSpeed));
-                    tLegFRot = sinS * 24f * walkAmt;
-                    tLegBRot = -sinS * 24f * walkAmt;
-                    tLegFOff = new Vector3(0f, Mathf.Max(0f, -sinS) * 0.065f * walkAmt, 0f);
-                    tLegBOff = new Vector3(0f, Mathf.Max(0f, sinS) * 0.065f * walkAmt, 0f);
-
-                    tTorsoRot = 5.5f * walkAmt + breath * 1.4f;
-                    tTorsoOff = new Vector3(0f, Mathf.Abs(cosS) * 0.042f * walkAmt + breath * 0.014f, 0f);
-                    tHeadRot = -2.5f * walkAmt + Mathf.Sin(time * 1.35f) * 4.5f; // slow look around
-                    tArmRot = -sinS * 15f * walkAmt + breath * 2f;
-                    // sword held low, swings a little with the steps
-                    tSwordRot = 8f + Mathf.Sin(stridePhase - 0.55f) * 9f * walkAmt + breath * 1.8f;
-                    tSwordOff = new Vector3(0.02f, -0.02f + Mathf.Abs(cosS) * 0.025f * walkAmt, 0f);
-                    tCloakRot = 7f * walkAmt + Mathf.Sin(time * 2.8f) * 6.5f + sinS * 4.5f * walkAmt;
-                    eyeAlpha = 0.26f + 0.08f * Mathf.Sin(time * 3.1f);
-                    blendSpeed = 12f;
-                    break;
-                }
-
-                case WardenState.Charging:
-                {
-                    eyeCol = new Color(1.0f, 0.32f, 0.14f, 1f);
-                    if (chargeTelegraphTimer > 0f)
-                    {
-                        // wind-up: sword goes up over the head so the player can see the attack coming
-                        float u = 1f - Mathf.Clamp01(chargeTelegraphTimer / TelegraphDur);
-                        float ease = u * u * (3f - 2f * u);
-                        tTorsoRot = Mathf.Lerp(4f, -10f, ease);
-                        tTorsoOff = new Vector3(0.07f * ease, -0.10f * ease, 0f);
-                        tHeadRot = 12f * ease;
-                        tLegFRot = -26f * ease;
-                        tLegBRot = 24f * ease;
-                        tSwordRot = Mathf.Lerp(8f, -152f, ease);
-                        tSwordOff = Vector3.Lerp(Vector3.zero, new Vector3(0.18f, 0.56f, 0f), ease);
-                        tArmRot = Mathf.Lerp(0f, -118f, ease);
-                        tCloakRot = 26f * ease + Mathf.Sin(time * 18f) * 4f;
-                        eyeAlpha = 0.95f;
-                        eyeScale = 0.29f + 0.06f * Mathf.Sin(time * 32f);
-                        blendSpeed = 20f;
-                    }
-                    else if (slashAnimTimer > 0f)
-                    {
-                        // slash
-                        float su = 1f - Mathf.Clamp01(slashAnimTimer / SlashSwingDuration);
-                        float whip = 1f - Mathf.Pow(1f - su, 3.2f);
-                        tLegFRot = sinS * 48f;
-                        tLegBRot = -sinS * 48f;
-                        tLegFOff = new Vector3(0f, Mathf.Max(0f, -sinS) * 0.14f, 0f);
-                        tLegBOff = new Vector3(0f, Mathf.Max(0f, sinS) * 0.14f, 0f);
-
-                        tTorsoRot = Mathf.Lerp(10f, 25f, whip);
-                        tTorsoOff = new Vector3(-0.10f * whip, -0.07f + Mathf.Abs(cosS) * 0.06f, 0f);
-                        tHeadRot = -8f * whip;
-                        tSwordRot = Mathf.Lerp(-152f, 34f, whip);
-                        tSwordOff = new Vector3(
-                            Mathf.Lerp(0.18f, -0.24f, whip) - Mathf.Sin(whip * Mathf.PI) * 0.22f,
-                            Mathf.Lerp(0.56f, -0.08f, whip) + Mathf.Sin(whip * Mathf.PI) * 0.18f,
-                            0f);
-                        tArmRot = Mathf.Lerp(-118f, 22f, whip);
-                        tCloakRot = 48f + Mathf.Sin(time * 26f) * 10f;
-                        eyeAlpha = 1f;
-                        eyeScale = 0.30f;
-                        blendSpeed = 34f;
-                    }
-                    else if (chargeRecoveryTimer > 0f)
-                    {
-                        // recovery
-                        float ru = 1f - Mathf.Clamp01(chargeRecoveryTimer / ChargeRecoveryDuration);
-                        tTorsoRot = Mathf.Lerp(22f, 6f, ru);
-                        tTorsoOff = new Vector3(Mathf.Lerp(-0.08f, 0f, ru), Mathf.Lerp(-0.08f, 0f, ru), 0f);
-                        tLegFRot = Mathf.Lerp(-30f, -6f, ru);
-                        tLegBRot = Mathf.Lerp(28f, 6f, ru);
-                        tSwordRot = Mathf.Lerp(32f, 10f, ru);
-                        tSwordOff = Vector3.Lerp(new Vector3(-0.20f, -0.06f, 0f), Vector3.zero, ru);
-                        tArmRot = Mathf.Lerp(18f, 0f, ru);
-                        tCloakRot = Mathf.Lerp(36f, 10f, ru);
-                        eyeAlpha = Mathf.Lerp(0.9f, 0.35f, ru);
-                        eyeScale = Mathf.Lerp(0.24f, 0.16f, ru);
-                        blendSpeed = 14f;
-                    }
-                    else
-                    {
-                        // running, sword raised
-                        tLegFRot = sinS * 48f;
-                        tLegBRot = -sinS * 48f;
-                        tLegFOff = new Vector3(0f, Mathf.Max(0f, -sinS) * 0.145f, 0f);
-                        tLegBOff = new Vector3(0f, Mathf.Max(0f, sinS) * 0.145f, 0f);
-
-                        tTorsoRot = 18f + cosS * 3.5f;
-                        tTorsoOff = new Vector3(-0.05f, -0.06f + Mathf.Abs(cosS) * 0.085f, 0f);
-                        tHeadRot = -9f - cosS * 2.5f;
-                        tSwordRot = -136f + sinS * 14f;
-                        tSwordOff = new Vector3(0.14f, 0.48f + Mathf.Abs(cosS) * 0.05f, 0f);
-                        tArmRot = -96f - sinS * 16f;
-                        tCloakRot = 44f + Mathf.Sin(time * 24f) * 11f;
-                        eyeAlpha = 1f;
-                        eyeScale = 0.27f;
-                        blendSpeed = 20f;
-                    }
-                    break;
-                }
-
-                case WardenState.BackingAway:
-                {
-                    // backing away from the light
-                    tLegFRot = -sinS * 28f;
-                    tLegBRot = sinS * 28f;
-                    tLegFOff = new Vector3(0f, Mathf.Max(0f, sinS) * 0.07f, 0f);
-                    tLegBOff = new Vector3(0f, Mathf.Max(0f, -sinS) * 0.07f, 0f);
-
-                    tTorsoRot = -11f + Mathf.Sin(time * 10f) * 2.5f;
-                    tTorsoOff = new Vector3(0.05f, Mathf.Abs(cosS) * 0.04f, 0f);
-                    tHeadRot = -14f; // look away
-                    tArmRot = -76f + Mathf.Sin(time * 12f) * 5f;
-                    tSwordRot = -56f + Mathf.Sin(time * 11f) * 6f; // sword across chest
-                    tSwordOff = new Vector3(-0.06f, 0.24f, 0f);
-                    tCloakRot = 16f + Mathf.Sin(time * 14f) * 8f;
-                    eyeAlpha = 0.12f;
-                    blendSpeed = 14f;
-                    break;
-                }
-
-                case WardenState.Staggered:
-                {
-                    // stagger: hunched and shaking, cracks glow
-                    float tremor = Mathf.Sin(time * 42f);
-                    tLegFRot = -16f;
-                    tLegBRot = 18f;
-                    tTorsoRot = 14f + tremor * 3.5f;
-                    tTorsoOff = new Vector3(tremor * 0.045f, -0.14f, 0f);
-                    tHeadRot = 18f + tremor * 5f;
-                    tArmRot = 16f + tremor * 6f;
-                    tSwordRot = 26f + tremor * 4f;
-                    tSwordOff = new Vector3(-0.08f, -0.10f, 0f);
-                    tCloakRot = 6f + tremor * 5f;
-                    eyeCol = new Color(1f, 0.72f, 0.25f, 1f);
-                    eyeAlpha = 0.45f + 0.35f * Mathf.Abs(tremor);
-                    eyeScale = 0.20f;
-                    blendSpeed = 18f;
-                    break;
-                }
-            }
-
-            float k = Mathf.Clamp01(dt * blendSpeed);
-            curTorsoRot = Mathf.Lerp(curTorsoRot, tTorsoRot, k);
-            curHeadRot = Mathf.Lerp(curHeadRot, tHeadRot, k);
-            curCloakRot = Mathf.Lerp(curCloakRot, tCloakRot, k);
-            curArmRot = Mathf.Lerp(curArmRot, tArmRot, k);
-            curSwordRot = Mathf.Lerp(curSwordRot, tSwordRot, k);
-            curLegFRot = Mathf.Lerp(curLegFRot, tLegFRot, k);
-            curLegBRot = Mathf.Lerp(curLegBRot, tLegBRot, k);
-
-            curTorsoOff = Vector3.Lerp(curTorsoOff, tTorsoOff, k);
-            curSwordOff = Vector3.Lerp(curSwordOff, tSwordOff, k);
-            curLegFOff = Vector3.Lerp(curLegFOff, tLegFOff, k);
-            curLegBOff = Vector3.Lerp(curLegBOff, tLegBOff, k);
-
-            // apply. head/cloak/arm/sword are offset with the torso so the parts stay attached
-            torsoPivot.localPosition = torsoBase + curTorsoOff;
-            torsoPivot.localRotation = Quaternion.Euler(0f, 0f, curTorsoRot);
-            torsoPivot.localScale = new Vector3(1f, 1f + breath * 0.015f, 1f);
-
-            if (headPivot != null)
-            {
-                headPivot.localPosition = headBase + curTorsoOff * 1.05f;
-                headPivot.localRotation = Quaternion.Euler(0f, 0f, curHeadRot);
-            }
-            if (cloakPivot != null)
-            {
-                cloakPivot.localPosition = cloakBase + curTorsoOff;
-                cloakPivot.localRotation = Quaternion.Euler(0f, 0f, curCloakRot);
-                float billow = isRunning ? 1.14f + Mathf.Sin(time * 24f) * 0.06f : 1f;
-                cloakPivot.localScale = new Vector3(billow, 1f, 1f);
-            }
-            if (armPivot != null)
-            {
-                armPivot.localPosition = armBase + curTorsoOff;
-                armPivot.localRotation = Quaternion.Euler(0f, 0f, curArmRot);
-            }
-            swordPivot.localPosition = swordBase + curTorsoOff + curSwordOff;
-            swordPivot.localRotation = Quaternion.Euler(0f, 0f, curSwordRot);
-
-            legFrontPivot.localPosition = legFBase + curLegFOff;
-            legFrontPivot.localRotation = Quaternion.Euler(0f, 0f, curLegFRot);
-
-            legBackPivot.localPosition = legBBase + curLegBOff;
-            legBackPivot.localRotation = Quaternion.Euler(0f, 0f, curLegBRot);
-
-            if (eyeGlintRenderer != null && CurrentState != WardenState.Dispelled)
-            {
-                eyeCol.a = eyeAlpha;
-                eyeGlintRenderer.color = eyeCol;
-                eyeGlintRenderer.transform.localScale = new Vector3(eyeScale * 1.4f, eyeScale * 0.72f, 1f);
-            }
-
-            if (slashArcRenderer != null)
-            {
-                float a = Mathf.Clamp01(slashArcAlpha);
-                slashArcRenderer.color = new Color(1f, 0.85f, 0.75f, a);
-                float sc = Mathf.Lerp(1.15f, 1.62f, 1f - a);
-                slashArcRenderer.transform.localScale = new Vector3(sc, sc * 1.08f, 1f);
-                slashArcRenderer.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-26f, 22f, 1f - a));
-            }
-        }
-
-        void AnimateFallbackSprite(float dt)
-        {
-            if (visualRoot == null || spriteRenderer == null) return;
-            spriteRenderer.flipX = spriteFacesLeft ? (facing > 0f) : (facing < 0f);
-            float baseScale = isHeavyVariant ? 1.22f : 1f;
-            float tilt = CurrentState == WardenState.Charging ? -facing * 15f : -facing * 4.5f;
-            visualRoot.localScale = Vector3.Lerp(visualRoot.localScale, Vector3.one * baseScale, dt * 12f);
-            visualRoot.localRotation = Quaternion.Lerp(visualRoot.localRotation, Quaternion.Euler(0f, 0f, tilt), dt * 12f);
-        }
-
-        void UpdateShaderParams(float flash, float stagger, float charge, float dispel)
-        {
-            if (mpb == null) return;
-            if (rigRenderers != null && rigRenderers.Length > 0)
-            {
-                for (int i = 0; i < rigRenderers.Length; i++)
-                {
-                    var r = rigRenderers[i];
-                    if (r == null) continue;
-                    r.GetPropertyBlock(mpb);
-                    mpb.SetFloat(PropHitFlash, flash);
-                    mpb.SetFloat(PropStagger, stagger);
-                    mpb.SetFloat(PropCharge, charge);
-                    mpb.SetFloat(PropDispel, dispel);
-                    r.SetPropertyBlock(mpb);
-                }
-            }
-            else if (spriteRenderer != null)
-            {
-                spriteRenderer.GetPropertyBlock(mpb);
-                mpb.SetFloat(PropHitFlash, flash);
-                mpb.SetFloat(PropStagger, stagger);
-                mpb.SetFloat(PropCharge, charge);
-                mpb.SetFloat(PropDispel, dispel);
-                spriteRenderer.SetPropertyBlock(mpb);
-            }
+                pc.ApplyContactHit(transform.position, config.contactFlameCost, config.contactFreezeDuration, config.knockbackVelocity);
         }
 
         void OnDrawGizmosSelected()
@@ -851,7 +533,7 @@ namespace Ember.World
             Gizmos.color = new Color(0.65f, 0.35f, 0.95f, 0.8f);
             Gizmos.DrawLine(new Vector3(minX, transform.position.y + 0.2f, 0f), new Vector3(maxX, transform.position.y + 0.2f, 0f));
             Gizmos.color = new Color(1f, 0.3f, 0.3f, 0.35f);
-            Gizmos.DrawWireSphere(transform.position + Vector3.up, DetectRadius);
+            Gizmos.DrawWireSphere(transform.position + Vector3.up, config.detectionRadius);
         }
     }
 }
