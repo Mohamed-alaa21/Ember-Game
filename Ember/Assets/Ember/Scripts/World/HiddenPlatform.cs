@@ -2,10 +2,8 @@ using UnityEngine;
 
 namespace Ember.World
 {
-    /// <summary>
-    /// Zone 2 hidden platform behaviour (SRS FR-LB-03, 4.3, 5.1).
-    /// Invisible and non-solid until revealed by Light Burst within 4 u, staying solid for 3 s.
-    /// </summary>
+    // Zone 2 hidden platform. Almost invisible and has no collision until a Light Burst
+    // reveals it, then stays solid for a few seconds. (FR-LB-03)
     [RequireComponent(typeof(Collider2D))]
     public class HiddenPlatform : MonoBehaviour
     {
@@ -40,7 +38,7 @@ namespace Ember.World
                 return;
             }
 
-            // Gentle flicker warning in the final 0.75 s before vanishing
+            // flicker for the last 0.75s so the player knows it's about to go
             float alpha = revealTimer < 0.75f
                 ? Mathf.Lerp(0.3f, 0.95f, 0.5f + 0.5f * Mathf.Sin(Time.time * 22f))
                 : 0.92f;

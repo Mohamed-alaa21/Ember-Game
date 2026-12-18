@@ -4,14 +4,12 @@ namespace Ember.Data
 {
     public enum HollowEnemyKind
     {
-        AbyssKnight, // knight_artorias (throws draining Black Orb + greatsword melee charge)
-        GreyWolf     // great_grey_wolf_sif (fast agile quadruped hunter accompanying the Knight)
+        AbyssKnight, // ranged orb + melee charge
+        GreyWolf     // fast melee, usually paired with a knight
     }
 
-    /// <summary>
-    /// Tuning ScriptableObject for Zone 2 Hollow enemies: Abyss Knight (Artorias) and Great Grey Wolf (Sif)
-    /// (SRS NFR-06: all combat & movement values live in data assets).
-    /// </summary>
+    // Tuning values for the Zone 2 enemies (knight and wolf). Kept in an asset so they can be
+    // tweaked without touching code (NFR-06).
     [CreateAssetMenu(fileName = "HollowEnemyConfig", menuName = "Ember/Configs/Hollow Enemy Config")]
     public class HollowEnemyConfig : ScriptableObject
     {
@@ -30,24 +28,24 @@ namespace Ember.Data
         public float maxChargeDuration = 1.35f;
         public float chargeCooldown = 1.35f;
 
-        [Header("Abyss Black Ball (Knight Ranged Attack)")]
+        [Header("Dark Orb (knight only)")]
         public bool canThrowDarkOrb = true;
-        [Tooltip("Maximum distance at which the Knight stops to throw a Black Ball.")]
+        [Tooltip("Max distance the knight will throw from.")]
         public float orbThrowRange = 10.5f;
-        [Tooltip("Closer than this the Knight prefers a melee greatsword lunge instead.")]
+        [Tooltip("Closer than this and the knight goes for melee instead.")]
         public float orbMinRange = 2.6f;
-        [Tooltip("Telegraph charge duration with the growing black orb in hand before release.")]
+        [Tooltip("Wind-up time before the orb is thrown.")]
         public float orbChargeDuration = 0.62f;
         public float orbCooldown = 2.9f;
         public float orbSpeed = 8.4f;
         public float orbMaxRange = 13.5f;
         public float orbHitRadius = 0.34f;
-        [Tooltip("Heavy Flame health drain when the Black Ball hits the player.")]
+        [Tooltip("Flame lost when the orb hits.")]
         [Min(1)] public int orbFlameDamage = 3;
-        [Tooltip("If player has >= 3 Flame, leave at least 1 Flame (critical low health) instead of one-shotting from respawn.")]
+        [Tooltip("If the player has 3+ Flame, the orb can't take them below 1.")]
         public bool leaveOneFlameIfHealthy = true;
 
-        [Header("Reactions (Fireball & Light Burst)")]
+        [Header("Reactions")]
         public float backAwaySpeed = 3.2f;
         public float backAwayDuration = 3f;
         public float staggerDuration = 2.2f;
@@ -59,8 +57,8 @@ namespace Ember.Data
         public float contactFreezeDuration = 0.4f;
         public Vector2 knockbackVelocity = new Vector2(6.8f, 5.2f);
 
-        [Header("Kill Flame Reward")]
-        [Tooltip("Flame health gained when dispelling this enemy (clamped to max 10).")]
+        [Header("Reward")]
+        [Tooltip("Flame given back on kill (capped at max).")]
         [Min(0)] public int dispelFlameReward = 3;
     }
 }

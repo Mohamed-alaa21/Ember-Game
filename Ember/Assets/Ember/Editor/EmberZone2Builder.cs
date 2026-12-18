@@ -16,15 +16,9 @@ using Ember.World;
 
 namespace Ember.Editor
 {
-    /// <summary>
-    /// Companion partial builder for Zone 2: The Hollow (SRS 4.1, 4.3, 4.6, 5.3).
-    ///   - 3D Environment: forest_lighting_wip.glb (dual-UV baked fiery forest lighting + ColorRestore)
-    ///   - 3D Enemies: knight_artorias_and_great_grey_wolf_sif.glb
-    ///       * Abyss Knight (Artorias, 17-bone skinned rig) — throws heavy-draining Black Ball (DarkOrb)
-    ///       * Great Grey Wolf (Sif, 16-bone skinned rig) — fast pack hunter paired with each Knight
-    ///   - Mechanics: Light Burst [Q] unlocked at entrance, Hidden Platforms, Ember Lanterns,
-    ///     3 Dead Spirits, 6 Embers (SRS budget: 8 of 9 — PASS), Flame heal on enemy kill.
-    /// </summary>
+    // Zone 2 (The Hollow) part of the project builder.
+    // Environment mesh: forest_lighting_wip.glb, enemies: knight + wolf from the enemies glb.
+    // Zone has Light Burst from the start, hidden platforms, lanterns, 3 spirits and 6 embers.
     public static partial class EmberProjectBuilder
     {
         const string Zone2ScenePath = SceneDir + "/Zone2_Hollow.unity";
@@ -90,7 +84,7 @@ namespace Ember.Editor
 
         static string BuildZone2Core(bool openWhenDone)
         {
-            // Verify required shared prefabs exist (built by Zone 1 / Complete Project rebuild)
+            // needs the shared prefabs from the zone 1 build
             var spiritPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/Spirit.prefab");
             var emberPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/EmberPickup.prefab");
             var deadSpiritPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/DeadSpirit.prefab");
@@ -99,7 +93,7 @@ namespace Ember.Editor
             if (spiritPrefab == null || emberPrefab == null || deadSpiritPrefab == null || lanternPrefab == null || portalPrefab == null)
                 throw new Exception("Shared prefabs missing — run 'Ember > Rebuild Complete Project (Boot + Zone 1 + Zone 2)' first.");
 
-            // 1) Import Zone 2 3D forest_lighting_wip.glb mesh (EMBE, dual UV0+UV1) & textures
+            // 1. environment mesh + textures
             var z2BaseAlpha = ConfigureTexture(ModelsForestZ2Tex + "/z2_base_alpha.png", isAlphaMask: true, maxSize: 1024);
             var z2BakedColor = ConfigureTexture(ModelsForestZ2Tex + "/z2_baked_color.png", isAlphaMask: false, maxSize: 1024);
             var z2VfxAlpha = ConfigureTexture(ModelsForestZ2Tex + "/z2_vfx_alpha.png", isAlphaMask: true, maxSize: 512);
@@ -139,7 +133,7 @@ namespace Ember.Editor
                 m.SetFloat("_MinLightFloor", 0.85f);
             });
 
-            // 2) Import Knight (Artorias) & Wolf (Sif) textures, 12 GLB materials, and EMBR skinned meshes
+            // 2. enemy textures, materials and skinned meshes
             var hollowTex = new Texture2D[11];
             for (int i = 0; i < 11; i++)
             {
@@ -151,7 +145,7 @@ namespace Ember.Editor
                 ?? throw new Exception("Missing shader Ember/URP2D/HollowEnemy-Lit");
             var wolfFurShader = Shader.Find("Ember/URP2D/WolfFur-Soft") ?? enemyShader;
 
-            // Exact GLB material index -> (name, textureIndex or -1, cutoff, baseColor, rimColor, chargeColor)
+            // glb material index -> (name, texture index or -1, cutoff, base, rim, charge color)
             var matSpecs = new (string name, int texIdx, float cutoff, Color col, Color rim, Color chg)[]
             {
                 ("Knight_ArmsA",  0,  0.00f, Color.white, new Color(0.50f, 0.68f, 1.00f, 1f), new Color(0.58f, 0.24f, 0.98f, 1f)),
@@ -207,7 +201,7 @@ namespace Ember.Editor
                 ModelsHollow + "/Wolf_Sif_Rig.asset",
                 "Wolf_Sif_Rig");
 
-            // 3) Import Zone 2 seamless tiles, hidden platform sprite, and Dark Orb sprite
+            // 3. tiles + sprites
             var mid = new Vector2(0.5f, 0.5f);
             Sprite sprTop = ImportSprite(ArtTiles + "/z2_tile_top.png", 1.0f, mid, true);
             Sprite sprFill = ImportSprite(ArtTiles + "/z2_tile_fill.png", 1.0f, mid, true);
@@ -225,14 +219,13 @@ namespace Ember.Editor
             SaveTileAsset(TileAssetDir + "/Z2_Tile_Fill.asset", sprFill);
             SaveTileAsset(TileAssetDir + "/Z2_Tile_Plat.asset", sprPlat);
 
-            // Load existing shared materials
             var worldRestoreMat = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/Mat_WorldColorRestore.mat");
             var unlitMat = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/Mat_UnlitEmissive.mat");
             var partGlowMat = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/Mat_ParticleGlow.mat");
             var partSparkMat = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/Mat_ParticleSpark.mat");
             var partShardMat = AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/Mat_ParticleGlassShard.mat");
 
-            // 4) Create Zone 2 ScriptableObjects (SRS 4.1, 4.3, 4.6)
+            // 4. config assets
             var knightCfg = LoadOrCreate<HollowEnemyConfig>(ConfigDir + "/HollowConfig_Knight.asset", x =>
             {
                 x.kind = HollowEnemyKind.AbyssKnight;
@@ -334,14 +327,14 @@ namespace Ember.Editor
                 x.isFinalZone = false;
                 x.requiredDeadSpirits = 3;
                 x.emberBudget = 6;
-                x.activeWardenCount = 6; // 3 Abyss Knights + 3 Great Grey Wolves = 6 (SRS 4.1)
-                x.requiredAbilitySpends = 2; // 2 Light Bursts for the 2 hidden bridge chasms -> 8 of 9 PASS!
+                x.activeWardenCount = 6; // 3 knights + 3 wolves
+                x.requiredAbilitySpends = 2; // one light burst per hidden bridge
                 x.dashUnlockedAtStart = true;
                 x.fireballUnlockedAtStart = true;
-                x.lightBurstUnlockedAtStart = true; // Unlocked at Zone 2 entrance (SRS 4.3)!
+                x.lightBurstUnlockedAtStart = true;
                 x.skyFogColor = new Color(0.032f, 0.028f, 0.052f, 1f);
                 x.ambientLightColor = new Color(0.56f, 0.54f, 0.72f, 1f);
-                x.ambientLightIntensity = 0.28f; // Moody Hollow darkness (SRS 4.3) while keeping Flame & rims bright!
+                x.ambientLightIntensity = 0.28f; // darker than zone 1
                 x.spiritRestoreRadius = 25f;
                 x.musicCrossfadeSeconds = 2f;
                 x.openingNarration = z2Open;
@@ -353,7 +346,7 @@ namespace Ember.Editor
 
             AssetDatabase.SaveAssets();
 
-            // 5) Build Zone 2 Prefabs: DarkOrb, AbyssKnight (3D 17-bone), GreyWolf (3D 16-bone), Z2 HiddenPlatform
+            // 5. prefabs (orb, knight, wolf, hidden platform)
             var darkOrbPrefab = BuildDarkOrbPrefab(sprDarkOrb, sprSoftGlow, sprSpark, unlitMat, partGlowMat);
             var knightPrefab = BuildHollowKnightPrefab(knightRig, hollowMats, knightCfg, darkOrbPrefab.GetComponent<DarkOrb>(),
                 sprDarkOrb, sprSlash, sprFreed, unlitMat, partShardMat, partGlowMat, partSparkMat);
@@ -372,17 +365,17 @@ namespace Ember.Editor
             }
             AssetDatabase.SaveAssets();
 
-            // 6) Build Zone2_Hollow.unity scene
+            // 6. scene
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // Re-load tile assets AFTER NewScene so Unity never leaves null references in Tilemap!
+            // reload tiles after NewScene, otherwise the tilemap ends up with null refs
             var tileTop = AssetDatabase.LoadAssetAtPath<Tile>(TileAssetDir + "/Z2_Tile_Top.asset");
             var tileFill = AssetDatabase.LoadAssetAtPath<Tile>(TileAssetDir + "/Z2_Tile_Fill.asset");
             var tilePlat = AssetDatabase.LoadAssetAtPath<Tile>(TileAssetDir + "/Z2_Tile_Plat.asset");
             if (tileTop == null || tileFill == null || tilePlat == null)
                 throw new Exception("Failed to reload Zone 2 Tile assets after NewScene.");
 
-            // ---- Tilemap & Guaranteed Merged Static BoxCollider2D Ground ----
+            // ---- tilemap + ground colliders ----
             var gridGo = new GameObject("Grid");
             gridGo.AddComponent<Grid>();
             var tmGo = new GameObject("GroundTilemap");
@@ -402,7 +395,7 @@ namespace Ember.Editor
 
             void PaintSolidGround(int xMin, int xMaxInclusive, int topSurfaceY)
             {
-                // Solid tiles from y = -4 up to y = topSurfaceY - 1 (surface top sits at exact integer topSurfaceY!)
+                // fill from y=-4 up to topSurfaceY-1, so the top edge is at topSurfaceY
                 for (int x = xMin; x <= xMaxInclusive; x++)
                 {
                     tilemap.SetTile(new Vector3Int(x, topSurfaceY - 1, 0), tileTop);
@@ -435,7 +428,7 @@ namespace Ember.Editor
                 boxCount++;
             }
 
-            // World boundaries (invisible solid walls at x=0 and x=147)
+            // invisible walls at both ends
             void AddWall(float xCenter)
             {
                 var wb = colRoot.AddComponent<BoxCollider2D>();
@@ -446,21 +439,21 @@ namespace Ember.Editor
             AddWall(-0.5f);
             AddWall(148.5f);
 
-            // Solid ground spans (148 u long with two 5 u Light-Burst hidden-bridge chasms at x=17..21 and x=86..90!)
-            PaintSolidGround(0, 16, 3);     // Entrance clearing (player spawns at x=4.5, y=3.58)
-            PaintSolidGround(22, 49, 3);    // Arena 1: Knight #1 + Wolf #1 -> Dead Spirit #1 (@44.5)
-            PaintSolidGround(50, 56, 4);    // Stepped root corridor (+1 u)
-            PaintSolidGround(57, 85, 3);    // Arena 2: Knight #2 + Wolf #2 -> Dead Spirit #2 (@82.0)
-            PaintSolidGround(91, 134, 3);   // Island + Arena 3: Elite Knight #3 + Wolf #3 -> Dead Spirit #3 (@127.0)
-            PaintSolidGround(135, 147, 4);  // Exit sanctuary grove (+1 u, Exit Portal @141.5)
+            // ground. gaps at 17-21 and 86-90 are the hidden bridge spots
+            PaintSolidGround(0, 16, 3);     // start
+            PaintSolidGround(22, 49, 3);    // fight 1 + spirit 1
+            PaintSolidGround(50, 56, 4);    // step up
+            PaintSolidGround(57, 85, 3);    // fight 2 + spirit 2
+            PaintSolidGround(91, 134, 3);   // fight 3 (elite knight) + spirit 3
+            PaintSolidGround(135, 147, 4);  // exit
 
-            // Elevated dodge & Ember platforms (all strictly +2.0 u above ground — easily reachable with 2.5 u jump!)
-            PaintPlatform(29, 33, 5);   // Arena 1 dodge ledge (Ember #2)
-            PaintPlatform(52, 56, 6);   // Corridor high ledge (+2 u above y=4, Ember #3)
-            PaintPlatform(64, 68, 5);   // Arena 2 west dodge ledge (Ember #4)
-            PaintPlatform(74, 77, 5);   // Arena 2 east dodge ledge
-            PaintPlatform(104, 108, 5); // Arena 3 dodge ledge (Ember #6)
-            PaintPlatform(115, 118, 5); // Arena 3 east dodge ledge
+            // platforms, all 2 units up (jump is 2.5)
+            PaintPlatform(29, 33, 5);   // ember 2
+            PaintPlatform(52, 56, 6);   // ember 3
+            PaintPlatform(64, 68, 5);   // ember 4
+            PaintPlatform(74, 77, 5);
+            PaintPlatform(104, 108, 5); // ember 6
+            PaintPlatform(115, 118, 5);
 
             tilemap.RefreshAllTiles();
             tilemap.CompressBounds();
@@ -482,7 +475,7 @@ namespace Ember.Editor
             zoneMgr.introDropHeight = 5.5f;
             zoneMgr.introDropDuration = 1.1f;
 
-            // ---- Player (Flame Princess 11-bone 3D skinned rig!) ----
+            // ---- Player ----
             Vector3 playerStart = new Vector3(4.5f, 3.58f, 0f);
             var playerGo = (GameObject)PrefabUtility.InstantiatePrefab(spiritPrefab);
             playerGo.name = "Spirit (Player)";
@@ -493,7 +486,7 @@ namespace Ember.Editor
             respawnMgr.playerFlame = playerGo.GetComponent<Flame>();
             respawnMgr.playerVisuals = playerGo.GetComponent<FlameVisuals>();
 
-            // ---- Camera & Global Lighting ----
+            // ---- Camera / lighting ----
             var camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
             var cam = camGo.AddComponent<Camera>();
@@ -523,7 +516,7 @@ namespace Ember.Editor
             // ---- Entities ----
             var entities = new GameObject("Zone Entities").transform;
 
-            // 6 Embers (exact SRS 4.1 Zone 2 budget: 3 start + 6 Embers = 9 vs 8 required -> PASS!)
+            // embers (3 start + 6 = 9, need 8)
             Vector2[] emberCoords =
             {
                 new Vector2(11.5f, 3.65f),
@@ -540,7 +533,7 @@ namespace Ember.Editor
                 eg.transform.position = new Vector3(emberCoords[i].x, emberCoords[i].y, -0.15f);
             }
 
-            // 3 Dead Spirits (exact SRS 4.1/4.6 memories!)
+            // dead spirits
             var spiritDefs = new (float x, float y, StoryLine mem)[]
             {
                 (44.5f, 3f, z2Mem1),
@@ -558,11 +551,11 @@ namespace Ember.Editor
                 ds.unlocksFireball = false;
             }
 
-            // 2 Light-Burst Hidden Rune Bridges spanning the two 5 u chasms (both within 3.2 u of edge!)
+            // hidden bridges over the two gaps
             Vector2[] hiddenCoords =
             {
-                new Vector2(19.5f, 2.76f), // Chasm 1 (x=17..21)
-                new Vector2(88.5f, 2.76f), // Chasm 2 (x=86..90)
+                new Vector2(19.5f, 2.76f), // gap 1
+                new Vector2(88.5f, 2.76f), // gap 2
             };
             for (int i = 0; i < hiddenCoords.Length; i++)
             {
@@ -571,7 +564,7 @@ namespace Ember.Editor
                 hg.transform.position = new Vector3(hiddenCoords[i].x, hiddenCoords[i].y, -0.05f);
             }
 
-            // 9 Abandoned Ember Lanterns (SRS 4.3: shoot with Fireball for permanent 3 u warm light!)
+            // lanterns
             Vector2[] lanternCoords =
             {
                 new Vector2(8.5f, 3f),
@@ -592,7 +585,7 @@ namespace Ember.Editor
                 lg.transform.position = new Vector3(lanternCoords[i].x, lanternCoords[i].y, 0.05f);
             }
 
-            // 3 Paired Encounters = 3 Abyss Knights (Artorias) + 3 Great Grey Wolves (Sif) = 6 Enemies!
+            // enemies: 3 knight + wolf pairs
             var pairs = new (float kx, float kMin, float kMax, bool elite, float wx, float wMin, float wMax)[]
             {
                 (38.5f, 33.5f, 41.8f, false, 32.0f, 27.0f, 36.2f),
@@ -621,13 +614,13 @@ namespace Ember.Editor
                 wAi.pairedLeader = kAi;
             }
 
-            // Exit Portal at x = 141.5, y = 4.0
+            // exit
             var exitGo = (GameObject)PrefabUtility.InstantiatePrefab(portalPrefab, entities);
             exitGo.name = "ExitPortal_Zone2";
             exitGo.transform.position = new Vector3(141.5f, 4f, 0.05f);
             zoneMgr.exitPortal = exitGo.GetComponent<ExitPortal>();
 
-            // ---- Zone 2 Guidance Hints ----
+            // ---- hints ----
             var hints = new (float x, string text)[]
             {
                 (6.5f,  "Zone II: The Hollow  ·  Light Burst [Q] unlocked (-1 Flame). Pulse [Q] near dark gaps to reveal hidden bridges!"),
@@ -652,10 +645,10 @@ namespace Ember.Editor
                 st.fallbackDuration = 6.8f;
             }
 
-            // ---- 3D forest_lighting_wip.glb World Backdrop ----
+            // ---- background ----
             BuildZone2ForestWorld(z2ForestMesh, matForestBase, matForestVfx, sprSky, unlitMat, camGo.transform);
 
-            // Subtle warm ember/ash dust motes floating through The Hollow
+            // floating dust
             var dustGo = new GameObject("HollowEmberMotes");
             dustGo.transform.SetParent(camGo.transform, false);
             dustGo.transform.localPosition = new Vector3(0f, 0f, 21f);
@@ -689,11 +682,10 @@ namespace Ember.Editor
 
             Material[] sharedMats = { matBase, matVfx };
 
-            // Raw forest_lighting_wip.glb bbox is ~26.1 u wide x 14.08 u tall x 26.26 u deep.
-            // Scaled (1.68, 1.18, 1.25) -> ~43.8 u wide x 16.6 u tall x 32.8 u deep (half-Z <= 16.4 u).
-            // Placed at Z = 26.5 -> closest geometry is Z >= +10.1, completely behind player (Z=-1) & enemies!
+            // mesh is about 26 x 14 x 26 units. after scaling it's ~33 deep, so at z=26.5
+            // the nearest part is around z=10, well behind the player (z=-1)
             float[] centersX = { 12f, 52f, 94f, 134f };
-            float[] yaws = { 90f, 270f, 0f, 180f }; // 90 & 270 showcase the glowing lantern-lit campfire clearing!
+            float[] yaws = { 90f, 270f, 0f, 180f }; // 90/270 show the campfire side
             for (int i = 0; i < centersX.Length; i++)
             {
                 var go = new GameObject($"HollowForestChunk_{i}");
@@ -711,7 +703,7 @@ namespace Ember.Editor
                 mr.receiveShadows = false;
             }
 
-            // Secondary deeper backdrop ridge for rich parallax canopy silhouette
+            // second row further back
             for (int i = 0; i < 3; i++)
             {
                 var far = new GameObject($"HollowForestFar_{i}");
@@ -729,7 +721,7 @@ namespace Ember.Editor
             }
         }
 
-        // ---------------- Zone 2 Prefab Builders ----------------
+        // ---- zone 2 prefabs ----
 
         static GameObject BuildDarkOrbPrefab(
             Sprite orbSprite, Sprite softGlow, Sprite sparkSprite,
@@ -738,7 +730,7 @@ namespace Ember.Editor
             var go = new GameObject("DarkOrb");
             go.layer = EmberLayers.SafeLayer(EmberLayers.Hazard);
 
-            // Outer eerie dark-violet pulsing halo
+            // outer glow
             var auraGo = new GameObject("OuterAura");
             auraGo.transform.SetParent(go.transform, false);
             auraGo.transform.localScale = Vector3.one * 1.18f;
@@ -749,7 +741,7 @@ namespace Ember.Editor
             auraSr.sortingLayerName = EmberLayers.SortFX;
             auraSr.sortingOrder = 16;
 
-            // Core pitch-black swirling abyss sphere
+            // core
             var coreGo = new GameObject("BlackCore");
             coreGo.transform.SetParent(go.transform, false);
             var coreSr = coreGo.AddComponent<SpriteRenderer>();
@@ -796,7 +788,7 @@ namespace Ember.Editor
 
             var yaw = new GameObject("YawRoot");
             yaw.transform.SetParent(go.transform, false);
-            yaw.transform.localScale = Vector3.one * 2.95f; // Towering imposing Abyss Knight vs Flame Princess (~2.42f)!
+            yaw.transform.localScale = Vector3.one * 2.95f; // a bit bigger than the player (2.42)
 
             var bones = InstantiateRigHierarchy(yaw.transform, rig, allMats, out var smr, sortingOrder: 9);
 
@@ -809,7 +801,7 @@ namespace Ember.Editor
             ai.turnSpeed = 10f;
             ai.darkOrbPrefab = orbPrefab;
 
-            // Bind exact 17 Artorias hero bones
+            // knight bones
             ai.pelvis     = bones[0];
             ai.spine      = bones[1];
             ai.chest      = bones[2];
@@ -828,7 +820,7 @@ namespace Ember.Editor
             ai.legRLower  = bones[15];
             ai.tasset     = bones[16];
 
-            // Visible growing Black Ball charge flare attached directly to Artorias's left throwing hand!
+            // orb charge glow on the left hand
             var handOrbGo = new GameObject("HandDarkOrbCharge");
             handOrbGo.transform.SetParent(ai.armLFore, false);
             handOrbGo.transform.localPosition = new Vector3(0.18f, 0.0f, -0.04f);
@@ -850,7 +842,7 @@ namespace Ember.Editor
             ConfigureLightSortingLayers(hLight);
             ai.handOrbLight = hLight;
 
-            // Abyssal sword cleave slash arc
+            // slash arc
             if (slashSprite != null)
             {
                 var slGo = new GameObject("SlashArc");
@@ -883,11 +875,11 @@ namespace Ember.Editor
 
             var yaw = new GameObject("YawRoot");
             yaw.transform.SetParent(go.transform, false);
-            yaw.transform.localScale = Vector3.one * 1.24f; // Realistic sleek timber-wolf scale beside the Knight & Flame Princess!
+            yaw.transform.localScale = Vector3.one * 1.24f;
 
             var bones = InstantiateRigHierarchy(yaw.transform, rig, allMats, out var smr, sortingOrder: 8);
 
-            // Soft grounded ambient-occlusion shadow directly beneath the wolf's paws
+            // blob shadow
             if (softGlow != null)
             {
                 var shGo = new GameObject("ContactShadow");
@@ -910,7 +902,7 @@ namespace Ember.Editor
             ai.facingLeftYaw = 76f;
             ai.turnSpeed = 12f;
 
-            // Bind exact 16 Sif hero bones
+            // wolf bones
             ai.pelvis       = bones[0];
             ai.spine        = bones[1];
             ai.chest        = bones[2];
@@ -1044,11 +1036,11 @@ namespace Ember.Editor
 
             var hp = go.AddComponent<HiddenPlatform>();
             hp.spriteRenderer = sr;
-            hp.hintAlphaWhenHidden = 0.14f; // Faint ghostly rune shimmer so players know where to press [Q]!
+            hp.hintAlphaWhenHidden = 0.14f; // slightly visible so the player knows to use Q here
             return SavePrefab(go, "HiddenPlatform_Z2");
         }
 
-        // ---------------- Binary Mesh Loaders (EMBE & EMBR) ----------------
+        // ---- mesh loaders (EMBE / EMBR) ----
 
         static Mesh LoadOrBuildForestZone2Mesh()
         {
@@ -1278,7 +1270,7 @@ namespace Ember.Editor
             EditorUtility.SetDirty(tile);
         }
 
-        // ---------------- Zone 2 Validation ----------------
+        // ---- validation ----
 
         public static string ValidateZone2()
         {

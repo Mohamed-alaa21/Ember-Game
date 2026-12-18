@@ -4,10 +4,8 @@ using Ember.Core;
 
 namespace Ember.World
 {
-    /// <summary>
-    /// Abandoned forest spirit lantern. Hitting it with a Fireball lights it permanently for the run,
-    /// granting a fixed 3 u warm Light2D and a cozy restored-color pocket (SRS FR-FIRE-08, 4.3, 4.6, 5.1).
-    /// </summary>
+    // Old lantern in the forest. A fireball lights it and it stays lit for the rest of the run,
+    // giving a small light radius and a patch of restored color. (FR-FIRE-08)
     [RequireComponent(typeof(Collider2D))]
     public class EmberLantern : MonoBehaviour
     {

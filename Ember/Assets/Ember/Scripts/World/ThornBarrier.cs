@@ -5,10 +5,7 @@ using Ember.Core;
 
 namespace Ember.World
 {
-    /// <summary>
-    /// Burnable obsidian thorn barrier. A single Fireball burns it away in 1 s, opening the path
-    /// (SRS FR-FIRE-07, FR-FIRE-10, 5.1).
-    /// </summary>
+    // Thorn wall blocking the path. One fireball burns it down over burnDuration seconds. (FR-FIRE-07)
     [RequireComponent(typeof(Collider2D))]
     public class ThornBarrier : MonoBehaviour
     {
